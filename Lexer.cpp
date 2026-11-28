@@ -1,13 +1,10 @@
 #include "Lexer.h"
-#include <fstream>
 #include <stdexcept>
-#include <sstream>
 
 Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
-	clearComments();
-
 	keywords.emplace("print",TokenType::Print);
 	keywords.emplace("input", TokenType::Input);
+	keywords.emplace("input_str", TokenType::InputStr);
 	keywords.emplace("length", TokenType::Length);
 	keywords.emplace("func",TokenType::Func);
 	keywords.emplace("return", TokenType::Return);
@@ -20,20 +17,18 @@ Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
 	keywords.emplace("array", TokenType::Array);
 }
 
-void Lexer::clearComments() {
-	size_t left = 0;
-	size_t right = 0;
-	while ((right = src.find("//")) != std::string::npos) {
-		left = right;
-		while (right < src.size() && src[right] != '\n') right++;
-		src.erase(src.begin() + left, src.begin() + right);
-	}
-}
-
 Token Lexer::GetNextToken() {
 	Token t;
 
-	while (pos < src.size() && std::isspace(static_cast<unsigned char>(src[pos]))) pos++;
+	while (pos < src.size()) {
+		if (std::isspace(static_cast<unsigned char>(src[pos]))) pos++;
+		else if (src[pos] == '/' && pos + 1 < src.size() && src[pos + 1] == '/') {
+			pos += 2;
+			while (pos < src.size() && src[pos] != '\n') pos++;
+		}
+		else break;
+	}
+
 	if (pos == src.size()) {
 		t.type = TokenType::End;
 		return t;
@@ -60,13 +55,18 @@ Token Lexer::GetNextToken() {
 		size_t start_pos = pos;
 		while (pos < src.size() && src[pos] != '"') {
 			if (src[pos] == '\\' && pos + 1 < src.size() 
-				&& (src[pos + 1] == 'n' || src[pos + 1] == 't')) {
+				&& (src[pos + 1] == 'n' ||
+					src[pos + 1] == 't' || 
+					src[pos + 1] == '"' ||
+					src[pos + 1] == '\\')) {
 
 				char c = src[pos + 1];
 				t.text += src.substr(start_pos, pos - start_pos);
 
 				if (c == 'n') t.text.push_back('\n');
-				else t.text.push_back('\t');
+				else if(c == 't') t.text.push_back('\t');
+				else if(c == '"') t.text.push_back('\"');
+				else t.text.push_back('\\');
 
 				pos += 2;
 				start_pos = pos;

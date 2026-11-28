@@ -28,6 +28,19 @@ VarInfo Parser::getVar(const std::string& str, SymbolType t) {
 	throw std::runtime_error("Invalid variable type!");
 }
 
+VarInfo Parser::getAnyVar(const std::string& str) {
+	if (in_function) {
+		if (auto it = local_symbol_table.find(str); it != local_symbol_table.end()) {
+			return { it->second.address,true };
+		}
+	}
+
+	if (auto it = symbol_table.find(str); it == symbol_table.end()) {
+		throw std::runtime_error("Undeclared variable!");
+	}
+	else return { it->second.address,false };
+}
+
 VarInfo Parser::declare_or_getVar(const std::string& str, SymbolType t) {
 	auto global_it = symbol_table.find(str);
 
@@ -121,15 +134,25 @@ void Parser::parseFactor() {
 		advance();
 		target_bytecode->push_back("INPUT");
 	}
+	else if (cur == TokenType::InputStr) {
+		advance();
+		target_bytecode->push_back("INPUT_STR");
+	}
 	else if (cur == TokenType::Length) {
 		advance();
 		expect(TokenType::LParen, "Expected (!");
-		const std::string& id_name = current().text;
-		expect(TokenType::Identifier, "Expected variable name!");
-		expect(TokenType::RParen, "Expected )!");
 
-		VarInfo val = getVar(id_name, SymbolType::Array);
-		emitLoad(val);
+		if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() 
+			&& token_vec[pos + 1].type == TokenType::RParen) {
+			VarInfo val = getAnyVar(current().text);
+			emitLoad(val);
+			advance();
+		}
+		else {
+			parseAssign();
+		}
+
+		expect(TokenType::RParen, "Expected )!");
 		target_bytecode->push_back("LEN");
 	}
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
@@ -162,7 +185,7 @@ void Parser::parseFactor() {
 
 				expect(TokenType::RBracket, "Expected ]!");
 
-				VarInfo var = getVar(id_name,SymbolType::Array);
+				VarInfo var = getAnyVar(id_name);
 				emitLoadIndex(var);
 
 				target_bytecode->push_back(std::move(in_or_dePush));
@@ -178,6 +201,10 @@ void Parser::parseFactor() {
 	}
 	else if (cur == TokenType::Number) {
 		target_bytecode->push_back("PUSH " + current().text);
+		advance();
+	}
+	else if (cur == TokenType::String) {
+		target_bytecode->push_back("PUSH_STR " + std::to_string(current().text.size()) + ' ' + current().text);
 		advance();
 	}
 	else if (cur == TokenType::Identifier) {
@@ -220,7 +247,7 @@ void Parser::parseFactor() {
 			parseAssign();
 			expect(TokenType::RBracket, "Expected ]!");
 
-			VarInfo var = getVar(id_name, SymbolType::Array);
+			VarInfo var = getAnyVar(id_name);
 			if (current().type == TokenType::PlusPlus || current().type == TokenType::MinusMinus) {
 				target_bytecode->push_back("DUP");
 
@@ -478,7 +505,7 @@ void Parser::parseAssign() {
 
 			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
 			
-			VarInfo var = getVar(id_name, SymbolType::Array);
+			VarInfo var = getAnyVar(id_name);
 			emitStoreIndex(var);
 		}
 		else if (cur == TokenType::PlusAssign ||
@@ -497,7 +524,7 @@ void Parser::parseAssign() {
 			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
 			target_bytecode->push_back("DUP");
 
-			VarInfo var = getVar(id_name, SymbolType::Array);
+			VarInfo var = getAnyVar(id_name);
 			emitLoadIndex(var);
 
 			parseAssign();
@@ -523,21 +550,18 @@ void Parser::parseStatement() {
 	if (cur == TokenType::Print) {
 		advance();
 
-		const Token& print_expr = current();
-		if (print_expr.type == TokenType::String) {
-			target_bytecode->reserve(target_bytecode->size() + print_expr.text.size() * 2);
-			for (unsigned char sym : print_expr.text) {
-				target_bytecode->push_back("PUSH " + std::to_string(sym));
-				target_bytecode->push_back("PRINT_CHAR");
-			}
+		if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() &&
+			token_vec[pos + 1].type == TokenType::Semicolon) {
+			VarInfo val = getAnyVar(current().text);
+			emitLoad(val);
 			advance();
-			expect(TokenType::Semicolon, "Expected semicolon!");
 		}
 		else {
 			parseAssign();
-			expect(TokenType::Semicolon, "Expected semicolon!");
-			target_bytecode->push_back("PRINT");
 		}
+
+		expect(TokenType::Semicolon, "Expected semicolon!");
+		target_bytecode->push_back("PRINT");
 	}
 	else if (cur == TokenType::Return) {
 		if (!in_function) {

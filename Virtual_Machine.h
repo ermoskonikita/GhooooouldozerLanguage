@@ -2,6 +2,15 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <variant>
+
+struct ArrayRef {
+	size_t arr_ptr;
+	bool operator ==(const ArrayRef& other) const { return this->arr_ptr == other.arr_ptr; };
+	bool operator !=(const ArrayRef& other) const { return !this->operator==(other); };
+};
+
+using Value = std::variant<int32_t, std::string, ArrayRef>;
 
 struct CallFrame {
 	size_t return_ip;
@@ -12,21 +21,25 @@ class Virtual_Machine {
 private:
 	std::vector<uint8_t> bytecode;
 
-	std::vector<int32_t> stack;
+	std::vector<Value> stack;
 	std::vector<CallFrame> call_stack;
 
-	std::vector<int32_t> variables;
-	std::vector<int32_t> locals_stack;
-	std::vector<int32_t> heap;
+	std::vector<Value> variables;
+	std::vector<Value> locals_stack;
+	std::vector<std::vector<Value>> heap;
 
 	size_t ip = 0;
 	size_t fp = 0;
 	bool running = true;
 
 	int32_t read_int32();
-	void pop_two(int32_t& right, int32_t& left);
+	int32_t pop_int(const char* error_msg);
+	void pop_two(Value& right, Value& left);
 	int32_t input_num();
-	int32_t& get_var_slot(int32_t adr, bool is_local);
+	std::string input_str();
+	Value& get_var_slot(int32_t adr, bool is_local);
+	bool is_truthy(const Value& val) const;
+	void print_value(const Value& val) const;
 public:
 	Virtual_Machine(std::vector<uint8_t> bc);
 	void run();

@@ -60,9 +60,11 @@ enum class OpCode : uint8_t {
 
 	// I/O & Arrays
 	PRINT = 0x2B,
-	PRINT_CHAR = 0x2C,
-	INPUT = 0x2D,
-	LEN = 0x2E,
+	INPUT = 0x2C,
+	LEN = 0x2D,
+
+	PUSH_STR = 0x2E,
+	INPUT_STR = 0x2F,
 
 	// System
 	HALT = 0xFF

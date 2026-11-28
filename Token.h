@@ -19,6 +19,7 @@ enum class TokenType {
 	Comma,
 	Print,
 	Input,
+	InputStr,
 	Length,
 	Func,
 	Return,

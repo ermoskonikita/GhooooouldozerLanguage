@@ -1,9 +1,33 @@
 #include "Assembler.h"
-#include <sstream>
 #include <stdexcept>
 
-void Assembler::PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<std::string, int32_t>::iterator it, int32_t position) {
-	uint32_t arg = it->second - (position + 1);
+static const std::unordered_map<std::string, OpCode> SimpleOps = {
+		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },
+		{ "ADD", OpCode::ADD },{ "SUB", OpCode::SUB },{ "MUL", OpCode::MUL },
+		{ "DIV", OpCode::DIV },{ "MOD", OpCode::MOD },{ "NEG", OpCode::NEG },
+		{ "BAND", OpCode::BAND },{ "BOR", OpCode::BOR },{ "BXOR", OpCode::BXOR },
+		{ "BNOT", OpCode::BNOT },{ "SHL", OpCode::SHL },{ "SHR", OpCode::SHR },
+		{ "LT", OpCode::LT },{ "LE", OpCode::LE },{ "GT", OpCode::GT },
+		{ "GE", OpCode::GE },{ "EQ", OpCode::EQ },{ "NE", OpCode::NE },
+		{ "AND", OpCode::AND },{ "OR", OpCode::OR },{ "NOT", OpCode::NOT },
+		{ "PRINT", OpCode::PRINT },{ "INPUT", OpCode::INPUT },{ "INPUT_STR", OpCode::INPUT_STR },
+		{ "LEN", OpCode::LEN },{ "RET", OpCode::RET },{ "ENTER", OpCode::ENTER },
+		{ "LOAD", OpCode::LOAD },{ "STORE", OpCode::STORE },
+		{ "LOAD_INDEX", OpCode::LOAD_INDEX },{ "STORE_INDEX", OpCode::STORE_INDEX },
+		{ "ALLOC", OpCode::ALLOC },
+		{ "LOAD_LOCAL", OpCode::LOAD_LOCAL },{ "STORE_LOCAL", OpCode::STORE_LOCAL },
+		{ "LOAD_LOCAL_INDEX", OpCode::LOAD_LOCAL_INDEX },{ "STORE_LOCAL_INDEX", OpCode::STORE_LOCAL_INDEX },
+		{ "ALLOC_LOCAL", OpCode::ALLOC_LOCAL },
+		{ "SWAP", OpCode::SWAP },{ "SWAP3", OpCode::SWAP3 },{ "HALT", OpCode::HALT }
+};
+
+void Assembler::PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<std::string, size_t>::iterator it, size_t position) {
+	int64_t offset = static_cast<int64_t>(it->second) - (static_cast<int64_t>(position) + 1);
+	if (offset < INT32_MIN || offset > INT32_MAX) {
+		throw std::runtime_error("Assembler: Jump offset out of 32-bit range!");
+	}
+
+	uint32_t arg = static_cast<uint32_t>(offset);
 	for (int k = 0; k <= 3; k++) {
 		bytecode.push_back(static_cast<uint8_t>(arg));
 		arg >>= 8;
@@ -11,29 +35,83 @@ void Assembler::PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<s
 }
 
 void Assembler::PushArg(std::vector<uint8_t>& bytecode, size_t& i) {
-	uint32_t arg = std::stoi(op_vector[i]);
+	uint32_t arg;
+	try {
+		arg = std::stoi(op_vector[i]);
+	}
+	catch (...) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
+	
 	for (int k = 0; k <= 3; k++) {
 		bytecode.push_back(static_cast<uint8_t>(arg));
 		arg >>= 8;
 	}
 }
 
-Assembler::Assembler(const std::vector<std::string>& str_vec) {
-	std::stringstream buf;
-	for (const auto& str : str_vec) buf << str << ' ';
+void Assembler::PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& position) {
+	int32_t raw_len;
+	try {
+		raw_len = std::stoi(op_vector[i++]);
+	}
+	catch (...) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
 
-	std::string temp;
-	while (buf >> temp) {
-		op_vector.push_back(std::move(temp));
+	if (raw_len < 0 ||  raw_len > 10'000'000) {
+		throw std::runtime_error("Assembler: resulting string is too large!");
+	}
+
+	if (i >= op_vector.size() || static_cast<size_t>(raw_len) != op_vector[i].size()) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
+
+	position += raw_len;
+	uint32_t len = static_cast<uint32_t>(raw_len);
+	for (int k = 0; k <= 3; k++) {
+		bytecode.push_back(static_cast<uint8_t>(len));
+		len >>= 8;
+	}
+
+	for (char c : op_vector[i]) {
+		bytecode.push_back(static_cast<uint8_t>(c));
+	}
+}
+
+Assembler::Assembler(const std::vector<std::string>& str_vec) {
+	for (const std::string& line : str_vec) {
+		size_t first_space = line.find(' ');
+		if (first_space == std::string::npos) {
+			op_vector.push_back(line);
+			continue;
+		}
+
+		std::string op_str = line.substr(0, first_space);
+		std::string rest_str = line.substr(first_space + 1);
+		if (op_str == "PUSH_STR") {
+			op_vector.push_back(std::move(op_str));
+			size_t second_space = rest_str.find(' ');
+			if (second_space == std::string::npos) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			else {
+				op_vector.push_back(rest_str.substr(0,second_space));
+				op_vector.push_back(rest_str.substr(second_space + 1));
+			}
+		}
+		else {
+			op_vector.push_back(std::move(op_str));
+			op_vector.push_back(std::move(rest_str));
+		}
 	}
 }
 
 std::vector<uint8_t> Assembler::Compile() {
 	std::vector<uint8_t> bytecode;
-	std::unordered_map<std::string, int32_t> cases;
+	std::unordered_map<std::string, size_t> cases;
 
 	size_t size = op_vector.size();
-	int32_t position = 0;
+	size_t position = 0;
 
 	for (size_t i = 0; i < size; i++) {
 		const std::string& str = op_vector[i];
@@ -41,17 +119,28 @@ std::vector<uint8_t> Assembler::Compile() {
 			position += 5;
 			i++;
 		}
-		else if (str == "POP" || str == "DUP" || str == "ADD" ||
-			str == "SUB" || str == "MUL" || str == "DIV" || str == "MOD" || str == "NEG" ||
-			str == "BAND" || str == "BOR" || str == "BXOR" ||
-			str == "BNOT" || str == "SHL" || str == "SHR" || str == "LT" || str == "LE" || str == "GT" ||
-			str == "GE" || str == "EQ" || str == "NE" || str == "AND" || str == "OR" ||
-			str == "NOT" || str == "PRINT" || str == "PRINT_CHAR" || str == "INPUT" ||
-			str == "LEN" || str == "RET" || str == "LOAD" || str == "STORE" || str == "LOAD_INDEX" ||
-			str == "STORE_INDEX" || str == "ALLOC" || str == "ENTER" || str == "LOAD_LOCAL" ||
-			str == "STORE_LOCAL" || str == "LOAD_LOCAL_INDEX" || str == "STORE_LOCAL_INDEX" ||
-			str == "ALLOC_LOCAL" || str == "SWAP" || str == "SWAP3" || str == "HALT") position++;
-		else if (op_vector[i].back() == ':') {
+		else if (str == "PUSH_STR") {
+			if (++i < size) {
+				position += 5;
+
+				int32_t len = 0;
+				try { len = std::stoi(op_vector[i]); }
+				catch (...) {
+					throw std::runtime_error("Assembler: Fatal error!");
+				}
+
+				if (len < 0 || len > 10'000'000) {
+					throw std::runtime_error("Assembler: resulting string is too large!");
+				}
+				position += len;
+				i++;
+			}
+			else {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+		}
+		else if (auto it = SimpleOps.find(op_vector[i]); it != SimpleOps.end()) position++;
+		else if (!op_vector[i].empty() && op_vector[i].back() == ':') {
 			std::string c{ op_vector[i].begin(),op_vector[i].end() - 1 };
 			if (cases.count(c)) {
 				throw std::runtime_error("Assembler: Fatal error! Repeating label!");
@@ -61,6 +150,9 @@ std::vector<uint8_t> Assembler::Compile() {
 		else throw std::runtime_error("Assembler: Fatal error! Unknown operation!");
 	}
 
+	if (position > static_cast<size_t>(INT32_MAX)) {
+		throw std::runtime_error("Assembler: Bytecode size exceeds 2GB limit!");
+	}
 	bytecode.reserve(position);
 	position = 0;
 	for (size_t i = 0; i < size; i++) {
@@ -71,35 +163,18 @@ std::vector<uint8_t> Assembler::Compile() {
 				throw std::runtime_error("Assembler: Fatal error!");
 			}
 			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH));
-			try { PushArg(bytecode, i); }
-			catch (...) {
+			PushArg(bytecode, i);
+			position += 5;
+		}
+		else if (str == "PUSH_STR") {
+			if (++i == size) {
 				throw std::runtime_error("Assembler: Fatal error!");
 			}
 			position += 5;
+
+			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_STR));
+			PushStr(bytecode, i, position);
 		}
-		else if (str == "POP") { bytecode.push_back(static_cast<uint8_t>(OpCode::POP)); position++; }
-		else if (str == "DUP") { bytecode.push_back(static_cast<uint8_t>(OpCode::DUP)); position++; }
-		else if (str == "ADD") { bytecode.push_back(static_cast<uint8_t>(OpCode::ADD)); position++; }
-		else if (str == "SUB") { bytecode.push_back(static_cast<uint8_t>(OpCode::SUB)); position++; }
-		else if (str == "MUL") { bytecode.push_back(static_cast<uint8_t>(OpCode::MUL)); position++; }
-		else if (str == "DIV") { bytecode.push_back(static_cast<uint8_t>(OpCode::DIV)); position++; }
-		else if (str == "MOD") { bytecode.push_back(static_cast<uint8_t>(OpCode::MOD)); position++; }
-		else if (str == "NEG") { bytecode.push_back(static_cast<uint8_t>(OpCode::NEG)); position++; }
-		else if (str == "BAND") { bytecode.push_back(static_cast<uint8_t>(OpCode::BAND)); position++; }
-		else if (str == "BOR") { bytecode.push_back(static_cast<uint8_t>(OpCode::BOR)); position++; }
-		else if (str == "BXOR") { bytecode.push_back(static_cast<uint8_t>(OpCode::BXOR)); position++; }
-		else if (str == "BNOT") { bytecode.push_back(static_cast<uint8_t>(OpCode::BNOT)); position++; }
-		else if (str == "SHL") { bytecode.push_back(static_cast<uint8_t>(OpCode::SHL)); position++; }
-		else if (str == "SHR") { bytecode.push_back(static_cast<uint8_t>(OpCode::SHR)); position++; }
-		else if (str == "LT") { bytecode.push_back(static_cast<uint8_t>(OpCode::LT)); position++; }
-		else if (str == "LE") { bytecode.push_back(static_cast<uint8_t>(OpCode::LE)); position++; }
-		else if (str == "GT") { bytecode.push_back(static_cast<uint8_t>(OpCode::GT)); position++; }
-		else if (str == "GE") { bytecode.push_back(static_cast<uint8_t>(OpCode::GE)); position++; }
-		else if (str == "EQ") { bytecode.push_back(static_cast<uint8_t>(OpCode::EQ)); position++; }
-		else if (str == "NE") { bytecode.push_back(static_cast<uint8_t>(OpCode::NE)); position++; }
-		else if (str == "AND") { bytecode.push_back(static_cast<uint8_t>(OpCode::AND)); position++; }
-		else if (str == "OR") { bytecode.push_back(static_cast<uint8_t>(OpCode::OR)); position++; }
-		else if (str == "NOT") { bytecode.push_back(static_cast<uint8_t>(OpCode::NOT)); position++; }
 		else if (str == "JMP") {
 			if (++i == size) {
 				throw std::runtime_error("Assembler: Fatal error!");
@@ -108,12 +183,8 @@ std::vector<uint8_t> Assembler::Compile() {
 			if (auto it = cases.find(op_vector[i]); it != cases.end()) {
 				PushCaseArg(bytecode, it, position);
 			}
-			else {
-				try { PushArg(bytecode, i); }
-				catch (...) {
-					throw std::runtime_error("Assembler: Fatal error!");
-				}
-			}
+			else PushArg(bytecode, i);
+			
 			position += 5;
 		}
 		else if (str == "JZ") {
@@ -124,12 +195,8 @@ std::vector<uint8_t> Assembler::Compile() {
 			if (auto it = cases.find(op_vector[i]); it != cases.end()) {
 				PushCaseArg(bytecode, it, position);
 			}
-			else {
-				try { PushArg(bytecode, i); }
-				catch (...) { 
-					throw std::runtime_error("Assembler: Fatal error!");
-				}
-			}
+			else PushArg(bytecode, i);
+
 			position += 5;
 		}
 		else if (str == "JNZ") {
@@ -140,31 +207,10 @@ std::vector<uint8_t> Assembler::Compile() {
 			if (auto it = cases.find(op_vector[i]); it != cases.end()) {
 				PushCaseArg(bytecode, it, position);
 			}
-			else {
-				try { PushArg(bytecode, i); }
-				catch (...) {
-					throw std::runtime_error("Assembler: Fatal error!");
-				}
-			}
+			else PushArg(bytecode, i);
+
 			position += 5;
 		}
-		else if (str == "PRINT") { bytecode.push_back(static_cast<uint8_t>(OpCode::PRINT)); position++; }
-		else if (str == "PRINT_CHAR") { bytecode.push_back(static_cast<uint8_t>(OpCode::PRINT_CHAR)); position++; }
-		else if (str == "INPUT") { bytecode.push_back(static_cast<uint8_t>(OpCode::INPUT)); position++; }
-		else if (str == "LEN") { bytecode.push_back(static_cast<uint8_t>(OpCode::LEN)); position++; }
-		else if (str == "LOAD") { bytecode.push_back(static_cast<uint8_t>(OpCode::LOAD)); position++; } 
-		else if (str == "STORE") { bytecode.push_back(static_cast<uint8_t>(OpCode::STORE)); position++; }
-		else if (str == "LOAD_INDEX") { bytecode.push_back(static_cast<uint8_t>(OpCode::LOAD_INDEX)); position++; }
-		else if (str == "STORE_INDEX") { bytecode.push_back(static_cast<uint8_t>(OpCode::STORE_INDEX)); position++; }
-		else if (str == "ALLOC") { bytecode.push_back(static_cast<uint8_t>(OpCode::ALLOC)); position++; }
-		else if (str == "ENTER") { bytecode.push_back(static_cast<uint8_t>(OpCode::ENTER)); position++; }
-		else if (str == "LOAD_LOCAL") { bytecode.push_back(static_cast<uint8_t>(OpCode::LOAD_LOCAL)); position++; }
-		else if (str == "STORE_LOCAL") { bytecode.push_back(static_cast<uint8_t>(OpCode::STORE_LOCAL)); position++; }
-		else if (str == "LOAD_LOCAL_INDEX") { bytecode.push_back(static_cast<uint8_t>(OpCode::LOAD_LOCAL_INDEX)); position++; }
-		else if (str == "STORE_LOCAL_INDEX") { bytecode.push_back(static_cast<uint8_t>(OpCode::STORE_LOCAL_INDEX)); position++; }
-		else if (str == "ALLOC_LOCAL") { bytecode.push_back(static_cast<uint8_t>(OpCode::ALLOC_LOCAL)); position++; }
-		else if(str == "SWAP") { bytecode.push_back(static_cast<uint8_t>(OpCode::SWAP)); position++; }
-		else if (str == "SWAP3") { bytecode.push_back(static_cast<uint8_t>(OpCode::SWAP3)); position++; }
 		else if (str == "CALL") {
 			if (++i == size) {
 				throw std::runtime_error("Assembler: Fatal error! Undeclared function!");
@@ -178,8 +224,10 @@ std::vector<uint8_t> Assembler::Compile() {
 				throw std::runtime_error("Assembler: Fatal error! Undeclared function!");
 			}
 		}
-		else if (str == "RET") { bytecode.push_back(static_cast<uint8_t>(OpCode::RET)); position++; }
-		else if (str == "HALT") { bytecode.push_back(static_cast<uint8_t>(OpCode::HALT)); position++; }
+		else if (auto it = SimpleOps.find(op_vector[i]); it != SimpleOps.end()) {
+			bytecode.push_back(static_cast<uint8_t>(it->second));
+			position++;
+		}
 		else if (str.back() == ':') continue;
 		else {
 			throw std::runtime_error("Assembler: Fatal error! Unknown operation!");

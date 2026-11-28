@@ -13,6 +13,5 @@ private:
 	Token GetNextToken();
 public:
 	Lexer(std::string str);
-	void clearComments();
 	std::vector<Token> tokenize();
 };

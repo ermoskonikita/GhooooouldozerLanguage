@@ -51,6 +51,7 @@ private:
 	bool in_function = false;
 
 	VarInfo getVar(const std::string& str, SymbolType t = SymbolType::Scalar);
+	VarInfo getAnyVar(const std::string& str);
 	VarInfo declare_or_getVar(const std::string& str, SymbolType t = SymbolType::Scalar);
 
 	void emitLoad(const VarInfo& var);
