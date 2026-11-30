@@ -4,6 +4,10 @@
 #include <stdexcept>
 #include <limits>
 #include <type_traits>
+#include <cstring>
+#include <cmath>
+#include <cctype>
+#include <sstream>
 
 Virtual_Machine::Virtual_Machine(std::vector<uint8_t> bc) : bytecode(std::move(bc)), variables(1024, Value{ 0 }) {}
 
@@ -14,6 +18,21 @@ int32_t Virtual_Machine::read_int32() {
 	}
 
 	return static_cast<int32_t>(arg);
+}
+
+double Virtual_Machine::read_double() {
+	uint64_t arg = 0;
+	for (int i = 0; i < 8; i++) {
+		arg |= static_cast<uint64_t>(bytecode[ip++]) << (8 * i);
+	}
+
+	double val = 0;
+	std::memcpy(&val, &arg, sizeof(uint64_t));
+	if (!std::isfinite(val)) {
+		throw std::runtime_error("Floating-point overflow!");
+	}
+
+	return val;
 }
 
 int32_t Virtual_Machine::pop_int(const char* error_msg) {
@@ -35,31 +54,83 @@ void Virtual_Machine::pop_two(Value& right, Value& left) {
 	stack.pop_back();
 }
 
-int32_t Virtual_Machine::input_num() {
-	int32_t val;
+Value Virtual_Machine::input_num() {
+	Value val;
 
+	std::string str;
 	do {
-		if (!(std::cin >> val)) {
-			if (std::cin.eof()) {
-				throw std::runtime_error("Unexpected end of input!");
-			}
-			std::cin.clear();
-			std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
-			std::cout << "Error input! Try again!\n";
+		if (!std::getline(std::cin, str)) {
+			throw std::runtime_error("Unexpected end of input!");
 		}
-		else {
-			while (std::cin.peek() == ' ' || std::cin.peek() == '\t') {
-				std::cin.get();
-			}
-			if (std::cin.peek() != '\n' && std::cin.peek() != std::char_traits<char>::eof()) {
-				std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+
+		if (str.empty()) {
+			std::cout << "Error input! Try again!\n";
+			continue;
+		}
+
+	
+		while (!str.empty() && std::isspace(static_cast<unsigned char>(str.back()))) str.pop_back();
+		size_t s = str.size();
+		size_t start_i = 0;
+		while (start_i < s && std::isspace(static_cast<unsigned char>(str[start_i]))) start_i++;
+
+		if (str.substr(start_i, s - start_i) == "true") {
+			return int32_t{1};
+		}
+		else if (str.substr(start_i, s - start_i) == "false") {
+			return int32_t{0};
+		}
+
+		size_t i = start_i;
+		if (i < s && 
+			(str[i] == '+' || str[i] == '-')) {
+			i++;
+		}
+
+		if (i == s || !std::isdigit(static_cast<unsigned char>(str[i]))) {
+			std::cout << "Error input! Try again!\n";
+			continue;
+		}
+
+		while (i < s && std::isdigit(static_cast<unsigned char>(str[i]))) i++;
+
+		bool is_double = false;
+		if (i < s && str[i] == '.') {
+			is_double = true;
+			if (++i == s || !std::isdigit(static_cast<unsigned char>(str[i]))) {
 				std::cout << "Error input! Try again!\n";
 				continue;
 			}
-			std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
-			break;
+			while (i < s && std::isdigit(static_cast<unsigned char>(str[i]))) i++;
 		}
-	} while (1);
+		size_t end_i = i;
+
+		if (i != s) {
+			std::cout << "Error input! Try again!\n";
+			continue;
+		}
+
+		if (!is_double) {
+			try {
+				val = static_cast<int32_t>(std::stoi(str.substr(start_i,end_i - start_i)));
+			}
+			catch (...) {
+				std::cout << "Error input! Try again!\n";
+				continue;
+			}
+		}
+		else {
+			try {
+				val = std::stod(str.substr(start_i, end_i - start_i));
+			}
+			catch (...) {
+				std::cout << "Error input! Try again!\n";
+				continue;
+			}
+		}
+		break;
+
+	} while(true);
 
 	return val;
 }
@@ -95,6 +166,9 @@ bool Virtual_Machine::is_truthy(const Value& val) const {
 		if constexpr(std::is_same_v<V, int32_t>) {
 			return v != 0;
 		}
+		else if constexpr (std::is_same_v<V, double>) {
+			return v != 0.0;
+		}
 		else if constexpr (std::is_same_v<V, std::string>) {
 			return !v.empty();
 		}
@@ -108,7 +182,8 @@ void Virtual_Machine::print_value(const Value& val) const {
 	std::visit([&](auto&& v) {
 		using V = std::decay_t<decltype(v)>;
 
-		if constexpr (std::is_same_v<V, int32_t> || std::is_same_v<V, std::string>) {
+		if constexpr (std::is_same_v<V, int32_t> || std::is_same_v<V, double> ||
+			std::is_same_v<V, std::string>) {
 			std::cout << v;
 		}
 		else if constexpr (std::is_same_v<V, ArrayRef>) {
@@ -141,6 +216,16 @@ void Virtual_Machine::run() {
 			}
 
 			int32_t arg = read_int32();
+			stack.push_back(arg);
+			break;
+		}
+		case OpCode::PUSH_DOUBLE:
+		{
+			if (ip + 8 > bytecode.size()) {
+				throw std::runtime_error("Unexpected end of bytecode while reading operand!");
+			}
+
+			double arg = read_double();
 			stack.push_back(arg);
 			break;
 		}
@@ -182,7 +267,7 @@ void Virtual_Machine::run() {
 			Value right, left;
 			pop_two(right, left);
 
-			std::visit([&](auto&& l,auto&& r) {
+			std::visit([&](auto&& l, auto&& r) {
 				using L = std::decay_t<decltype(l)>;
 				using R = std::decay_t<decltype(r)>;
 
@@ -193,12 +278,26 @@ void Virtual_Machine::run() {
 					}
 					stack.push_back(static_cast<int32_t>(sum));
 				}
+				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
+					double res = static_cast<double>(l) + r;
+					if (!std::isfinite(res)) {
+						throw std::runtime_error("Floating-point overflow on ADD!");
+					}
+					stack.push_back(res);
+				}
 				else if constexpr (std::is_same_v<L, int32_t> && std::is_same_v<R, std::string>) {
 					stack.push_back(std::to_string(l) + r);
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, int32_t>) {
 					l += std::to_string(r);
 					stack.push_back(std::move(l));
+				}
+				else if constexpr (
+					(std::is_same_v<L, std::string> && std::is_same_v<R, double>) ||
+					(std::is_same_v<L, double> && std::is_same_v<R, std::string>)) {
+					std::ostringstream oss;
+					oss << l << r;
+					stack.push_back(oss.str());
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, std::string>) {
 					l += r;
@@ -231,6 +330,13 @@ void Virtual_Machine::run() {
 					}
 					stack.push_back(static_cast<int32_t>(sub));
 				}
+				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
+					double res = static_cast<double>(l) - r;
+					if (!std::isfinite(res)) {
+						throw std::runtime_error("Floating-point overflow on SUB!");
+					}
+					stack.push_back(res);
+				}
 				else {
 					throw std::runtime_error("Invalid operand types on SUB!");
 				}
@@ -257,6 +363,13 @@ void Virtual_Machine::run() {
 						throw std::runtime_error("Overflow on MUL!");
 					}
 					stack.push_back(static_cast<int32_t>(mul));
+				}
+				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
+					double res = static_cast<double>(l) * r;
+					if (!std::isfinite(res)) {
+						throw std::runtime_error("Floating-point overflow on MUL!");
+					}
+					stack.push_back(res);
 				}
 				else if constexpr (std::is_same_v<L, int32_t> && std::is_same_v<R, std::string>) {
 					if (l < 0 || l > 10000 || static_cast<uint64_t>(l) * r.size() > 10'000'000) {
@@ -318,6 +431,17 @@ void Virtual_Machine::run() {
 
 					stack.push_back(l / r);
 				}
+				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
+					if (r == 0) {
+						throw std::runtime_error("Division by zero!");
+					}
+
+					double res = static_cast<double>(l) / r;
+					if (!std::isfinite(res)) {
+						throw std::runtime_error("Floating-point overflow on DIV!");
+					}
+					stack.push_back(res);
+				}
 				else {
 					throw std::runtime_error("Invalid operand types on DIV!");
 				}
@@ -355,6 +479,9 @@ void Virtual_Machine::run() {
 				if (*num == INT32_MIN) {
 					throw std::runtime_error("Overflow on NEG!");
 				}
+				stack.back() = -*num;
+			}
+			else if (double* num = std::get_if<double>(&stack.back())) {
 				stack.back() = -*num;
 			}
 			else {
@@ -501,7 +628,7 @@ void Virtual_Machine::run() {
 					return l == r;
 				}
 				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
-					return static_cast<double>(l) == static_cast<double>(r);
+					return static_cast<double>(l) == r;
 				}
 				else {
 					return false;

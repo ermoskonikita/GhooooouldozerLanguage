@@ -1,168 +1,63 @@
-// ==========================================
-// КОМПЛЕКСНЫЙ ТЕСТ ЯЗЫКА
-// ==========================================
-
-// --- Вспомогательные функции ---
-
-func factorial(n) {
-    if (n <= 1) {
-        return 1;
-    }
-    return n * factorial(n - 1);
-}
-
-func reverse_str(s) {
-    res = "";
-    i = length(s) - 1;
-    while (i >= 0) {
-        res += s[i];
-        i--;
-    }
-    return res;
-}
-
-func fill_and_sum(array data, start_val) {
-    total = 0;
-    n = length(data);
-    for (i = 0; i < n; i++) {
-        data[i] = start_val + i * 2;
-        total += data[i];
-    }
-    return total;
-}
-
-// Тест глобальной и локальной областей видимости
-global_counter = 100;
-
-func test_scope(local_x) {
-    global_counter += local_x; // меняем глобальную переменную
-    temp = local_x * 2;        // создаем локальную переменную
-    return temp;
-}
-
-// ==========================================
-// 1. АРИФМЕТИКА, БИТОВЫЕ ОПЕРАЦИИ И ЛОГИКА
-// ==========================================
-print "=== 1. ARITHMETIC & LOGIC ===\n";
-
+// 1. Базовая и смешанная арифметика
 a = 10;
-b = 3;
-print "10 + 3 * 2 = " + (a + b * 2) + "\n";
-print "10 / 3 = " + (a / b) + ", 10 % 3 = " + (a % b) + "\n";
-print "Negation: " + (-a + 5) + "\n";
+b = 2.5;
+print "a + b = " + (a + b) + "\n";       // 12.5
+print "a - b = " + (a - b) + "\n";       // 7.5
+print "a * b = " + (a * b) + "\n";       // 25
+print "a / 4 = " + (a / 4) + "\n";       // 2 (оба int32_t)
+print "a / 4.0 = " + (a / 4.0) + "\n";   // 2.5 (смешанное деление)
+print "-b = " + (-b) + "\n";             // -2.5
 
-// Инкремент и декремент
-x = 5;
-y = x++;
-z = ++x;
-print "Post/Pre inc: y=" + y + ", z=" + z + ", x=" + x + "\n";
+// 2. Составные присваивания, ++ и -- на double
+x = 1.25;
+x += 2.75;
+print "x after += : " + x + "\n";        // 4
+print "++x = " + (++x) + "\n";           // 5
+print "x-- = " + (x--) + "\n";           // 5
+print "x now = " + x + "\n";             // 4
+x /= 8;
+print "x /= 8 : " + x + "\n";            // 0.5
 
-// Побитовые операции и сдвиги
-bits = (1 << 4) | 3; // 16 | 3 = 19
-bits ^= 1;           // 19 ^ 1 = 18
-print "Bits (expected 18): " + bits + ", shr 1: " + (bits >> 1) + "\n";
+// 3. Сравнения и логика с double
+print "5 == 5.0 : " + (5 == 5.0) + "\n"; // 1
+print "5 != 5.1 : " + (5 != 5.1) + "\n"; // 1
+print "2.5 < 3  : " + (2.5 < 3) + "\n";  // 1
+print "0.0 || 0 : " + (0.0 || 0) + "\n"; // 0
+print "0.01 && 1: " + (0.01 && 1) + "\n";// 1
 
-// Ленивые (short-circuit) && и || (деление на 0 не должно выполниться)
-sc1 = 0 && (10 / 0);
-sc2 = 42 || (10 / 0);
-print "Short-circuit: sc1=" + sc1 + ", sc2=" + sc2 + "\n";
+// 4. Массивы смешанных типов и циклы
+array data[4];
+data[0] = 10;
+data[1] = 3.14;
+data[2] = -0.5;
+data[3] = "ok";
 
-// ==========================================
-// 2. СТРОКИ, ЭКРАНИРОВАНИЕ И ИНДЕКСАЦИЯ
-// ==========================================
-print "\n=== 2. STRINGS ===\n";
+sum = 0.0;
+for (i = 0; i < length(data) - 1; i++) {
+    sum += data[i];
+}
+print "Array sum = " + sum + ", tag = " + data[3] + "\n"; // 12.64, ok
 
-empty = "";
-spaced = "  spaces around  ";
-escaped = "Line1\n\t\"Quoted\" \\ Slash";
-url = "https://example.com//not_a_comment";
+// 5. Функция вычисления квадратного корня (метод Ньютона)
+func sqrt_newton(val) {
+    if (val < 0.0) {
+        return -1.0;
+    }
+    if (val == 0.0) {
+        return 0.0;
+    }
 
-print "Empty len: " + length(empty) + "\n";
-print "Spaced: [" + spaced + "] (len=" + length(spaced) + ")\n";
-print "Escaped:\n" + escaped + "\n";
-print "URL: " + url + "\n";
-
-// Конкатенация и умножение строк
-banner = "-=" * 5 + "-";
-print "Banner: " + banner + "\n";
-print "Concat num: " + (2020 + 6) + " year\n";
-
-// Сравнение строк и проверка истинности (truthiness)
-print "Compare: eq=" + ("abc" == "abc") + ", lt=" + ("abc" < "abd") + ", diff_type=" + ("5" == 5) + "\n";
-if (empty) {
-    print "ERROR: empty string must be falsy!\n";
-} else if (spaced) {
-    print "Truthiness check: OK\n";
+    guess = val / 2.0;
+    for (step = 0; step < 25; step++) {
+        guess = 0.5 * (guess + val / guess);
+    }
+    return guess;
 }
 
-// Изменение символов строки по индексу
-greeting = "hello";
-greeting[0] = "H";  // замена односимвольной строкой
-greeting[4] = 33;   // замена ASCII-кодом ('!')
-print "Modified string: " + greeting + " (char[1]=" + greeting[1] + ")\n";
-print "Literal length: " + length("123456") + "\n";
+root = sqrt_newton(2.0);
+print "sqrt(2.0) = " + root + "\n";      // 1.41421
 
-// ==========================================
-// 3. ЦИКЛЫ, ВЕТВЛЕНИЯ, BREAK И CONTINUE
-// ==========================================
-print "\n=== 3. LOOPS & BRANCHING ===\n";
-
-sum_odd = 0;
-for (i = 0; i < 10; i++) {
-    if (i % 2 == 0) {
-        continue;
-    }
-    if (i > 7) {
-        break;
-    }
-    sum_odd += i; // 1 + 3 + 5 + 7 = 16
-}
-print "Sum of odd <= 7 (expected 16): " + sum_odd + "\n";
-
-// ==========================================
-// 4. МАССИВЫ И ДИНАМИЧЕСКИЕ ТИПЫ ВНУТРИ НИХ
-// ==========================================
-print "\n=== 4. ARRAYS ===\n";
-
-array nums[5];
-arr_sum = fill_and_sum(nums, 10); // [10, 12, 14, 16, 18], сумма = 70
-print "Array nums: ";
-print nums;
-print "\nSum = " + arr_sum + ", len = " + length(nums) + "\n";
-
-// Постфиксный и префиксный инкремент элемента массива
-nums[0]++;
-++nums[1];
-print "After inc nums[0] and nums[1]: ";
-print nums;
-print "\n";
-
-// Массив со смешанными типами (числа + строки)
-array mixed[3];
-mixed[0] = "ID:";
-mixed[1] = 777;
-mixed[2] = "OK";
-print "Mixed array: ";
-print mixed;
-print "\nLength of mixed[0]: " + length(mixed[0]) + "\n";
-
-// ==========================================
-// 5. ФУНКЦИИ, РЕКУРСИЯ И ОБЛАСТЬ ВИДИМОСТИ
-// ==========================================
-print "\n=== 5. FUNCTIONS & SCOPE ===\n";
-
-print "5! = " + factorial(5) + "\n";
-print "Reverse 'stressed': " + reverse_str("stressed") + "\n";
-
-loc_res = test_scope(25);
-print "Scope test: loc_res=" + loc_res + ", global_counter=" + global_counter + "\n";
-
-// ==========================================
-// 6. ИНТЕРАКТИВНЫЙ ВВОД
-// ==========================================
-print "\n=== 6. INTERACTIVE INPUT ===\n";
-print "Enter a number: ";
-user_num = input;
-print "Enter a line of text: ";
-user_line = input_str;
-print "You entered: [" + user_line + "] and number " + (user_num * 2) + "\n";
+// 6. Проверка интерактивного ввода (введи, например, -12.75)
+print "Enter a double: ";
+user_val = input;
+print "user_val * 2 = " + (user_val * 2) + "\n";

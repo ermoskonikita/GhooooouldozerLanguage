@@ -1,5 +1,6 @@
 #include "Lexer.h"
 #include <stdexcept>
+#include <cctype>
 
 Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
 	keywords.emplace("print",TokenType::Print);
@@ -37,9 +38,20 @@ Token Lexer::GetNextToken() {
 	if (std::isdigit(static_cast<unsigned char>(src[pos]))) {
 		size_t start_pos = pos;
 		while (pos < src.size() && std::isdigit(static_cast<unsigned char>(src[pos]))) pos++;
+		if (pos < src.size() && src[pos] == '.') {
+			pos++;
+			if (pos >= src.size() || !std::isdigit(static_cast<unsigned char>(src[pos]))) {
+				throw std::runtime_error("Invalid floating-point number!");
+			}
+			t.type = TokenType::Double;
+			while (pos < src.size() && std::isdigit(static_cast<unsigned char>(src[pos]))) pos++;
+		}
+		else {
+			t.type = TokenType::Number;
+		}
 
 		t.text = src.substr(start_pos, pos - start_pos);
-		t.type = TokenType::Number;
+		
 	}
 	else if (std::isalpha(static_cast<unsigned char>(src[pos])) || src[pos] == '_') {
 		size_t start_pos = pos;

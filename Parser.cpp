@@ -203,6 +203,10 @@ void Parser::parseFactor() {
 		target_bytecode->push_back("PUSH " + current().text);
 		advance();
 	}
+	else if (cur == TokenType::Double) {
+		target_bytecode->push_back("PUSH_DOUBLE " + current().text);
+		advance();
+	}
 	else if (cur == TokenType::String) {
 		target_bytecode->push_back("PUSH_STR " + std::to_string(current().text.size()) + ' ' + current().text);
 		advance();

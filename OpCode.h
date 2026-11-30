@@ -65,6 +65,7 @@ enum class OpCode : uint8_t {
 
 	PUSH_STR = 0x2E,
 	INPUT_STR = 0x2F,
+	PUSH_DOUBLE = 0x30,
 
 	// System
 	HALT = 0xFF

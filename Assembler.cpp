@@ -1,5 +1,7 @@
 #include "Assembler.h"
 #include <stdexcept>
+#include <cstring>
+#include <cmath>
 
 static const std::unordered_map<std::string, OpCode> SimpleOps = {
 		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },
@@ -28,7 +30,7 @@ void Assembler::PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<s
 	}
 
 	uint32_t arg = static_cast<uint32_t>(offset);
-	for (int k = 0; k <= 3; k++) {
+	for (int k = 0; k < 4; k++) {
 		bytecode.push_back(static_cast<uint8_t>(arg));
 		arg >>= 8;
 	}
@@ -37,15 +39,44 @@ void Assembler::PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<s
 void Assembler::PushArg(std::vector<uint8_t>& bytecode, size_t& i) {
 	uint32_t arg;
 	try {
-		arg = std::stoi(op_vector[i]);
+		size_t index = 0;
+		arg = std::stoi(op_vector[i],&index);
+		if (index != op_vector[i].size()) {
+			throw std::runtime_error("Trailing characters!");
+		}
 	}
 	catch (...) {
 		throw std::runtime_error("Assembler: Fatal error!");
 	}
-	
-	for (int k = 0; k <= 3; k++) {
+
+	for (int k = 0; k < 4; k++) {
 		bytecode.push_back(static_cast<uint8_t>(arg));
 		arg >>= 8;
+	}
+}
+
+void Assembler::PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i) {
+	double arg;
+	try {
+		size_t index = 0;
+		arg = std::stod(op_vector[i],&index);
+		if(index != op_vector[i].size()) {
+			throw std::runtime_error("Trailing characters!");
+		}
+		if (!std::isfinite(arg)) {
+			throw std::runtime_error("Assembler: Fatal error!");
+		}
+	}
+	catch (...) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
+
+	uint64_t bits = 0;
+	std::memcpy(&bits, &arg, sizeof(uint64_t));
+
+	for (int k = 0; k <= 7; k++) {
+		bytecode.push_back(static_cast<uint8_t>(bits));
+		bits >>= 8;
 	}
 }
 
@@ -119,6 +150,10 @@ std::vector<uint8_t> Assembler::Compile() {
 			position += 5;
 			i++;
 		}
+		else if (str == "PUSH_DOUBLE") {
+			position += 9;
+			i++;
+		}
 		else if (str == "PUSH_STR") {
 			if (++i < size) {
 				position += 5;
@@ -165,6 +200,14 @@ std::vector<uint8_t> Assembler::Compile() {
 			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH));
 			PushArg(bytecode, i);
 			position += 5;
+		}
+		else if (str == "PUSH_DOUBLE") {
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_DOUBLE));
+			PushDoubleArg(bytecode, i);
+			position += 9;
 		}
 		else if (str == "PUSH_STR") {
 			if (++i == size) {

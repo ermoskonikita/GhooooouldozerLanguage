@@ -3,6 +3,7 @@
 
 enum class TokenType {
 	Number,
+	Double,
 	Plus,Minus,Star,Slash,Percent,
 	PlusPlus, MinusMinus,
 	Assign, PlusAssign, MinusAssign, StarAssign, SlashAssign, PercentAssign, ShlAssign, ShrAssign,
