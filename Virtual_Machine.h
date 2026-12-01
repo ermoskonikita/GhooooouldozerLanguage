@@ -10,7 +10,7 @@ struct ArrayRef {
 	bool operator !=(const ArrayRef& other) const { return !this->operator==(other); };
 };
 
-using Value = std::variant<int32_t, double, std::string, ArrayRef>;
+using Value = std::variant<int32_t, double, char, std::string, ArrayRef>;
 
 struct CallFrame {
 	size_t return_ip;
@@ -34,9 +34,11 @@ private:
 
 	int32_t read_int32();
 	double read_double();
+	char read_char();
 	int32_t pop_int(const char* error_msg);
 	void pop_two(Value& right, Value& left);
 	Value input_num();
+	char input_char();
 	std::string input_str();
 	Value& get_var_slot(int32_t adr, bool is_local);
 	bool is_truthy(const Value& val) const;

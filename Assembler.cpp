@@ -12,7 +12,7 @@ static const std::unordered_map<std::string, OpCode> SimpleOps = {
 		{ "LT", OpCode::LT },{ "LE", OpCode::LE },{ "GT", OpCode::GT },
 		{ "GE", OpCode::GE },{ "EQ", OpCode::EQ },{ "NE", OpCode::NE },
 		{ "AND", OpCode::AND },{ "OR", OpCode::OR },{ "NOT", OpCode::NOT },
-		{ "PRINT", OpCode::PRINT },{ "INPUT", OpCode::INPUT },{ "INPUT_STR", OpCode::INPUT_STR },
+		{ "PRINT", OpCode::PRINT },{ "INPUT", OpCode::INPUT },{ "INPUT_CHAR", OpCode::INPUT_CHAR },{ "INPUT_STR", OpCode::INPUT_STR },
 		{ "LEN", OpCode::LEN },{ "RET", OpCode::RET },{ "ENTER", OpCode::ENTER },
 		{ "LOAD", OpCode::LOAD },{ "STORE", OpCode::STORE },
 		{ "LOAD_INDEX", OpCode::LOAD_INDEX },{ "STORE_INDEX", OpCode::STORE_INDEX },
@@ -78,6 +78,14 @@ void Assembler::PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i) {
 		bytecode.push_back(static_cast<uint8_t>(bits));
 		bits >>= 8;
 	}
+}
+
+void Assembler::PushCharArg(std::vector<uint8_t>& bytecode, size_t& i) {
+	const std::string& char_s = op_vector[i];
+	if (char_s.size() != 1) {
+		throw std::runtime_error("Assembler: Size of char must be 1!");
+	}
+	bytecode.push_back(static_cast<uint8_t>(char_s[0]));
 }
 
 void Assembler::PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& position) {
@@ -154,6 +162,10 @@ std::vector<uint8_t> Assembler::Compile() {
 			position += 9;
 			i++;
 		}
+		else if (str == "PUSH_CHAR") {
+			position += 2;
+			i++;
+		}
 		else if (str == "PUSH_STR") {
 			if (++i < size) {
 				position += 5;
@@ -208,6 +220,14 @@ std::vector<uint8_t> Assembler::Compile() {
 			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_DOUBLE));
 			PushDoubleArg(bytecode, i);
 			position += 9;
+		}
+		else if (str == "PUSH_CHAR") {
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_CHAR));
+			PushCharArg(bytecode, i);
+			position += 2;
 		}
 		else if (str == "PUSH_STR") {
 			if (++i == size) {

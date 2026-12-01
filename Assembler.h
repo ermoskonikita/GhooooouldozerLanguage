@@ -12,6 +12,7 @@ private:
 	void PushCaseArg(std::vector<uint8_t>& bytecode, std::unordered_map<std::string, size_t>::iterator it, size_t position);
 	void PushArg(std::vector<uint8_t>& bytecode, size_t& i);
 	void PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i);
+	void PushCharArg(std::vector<uint8_t>& bytecode, size_t& i);
 	void PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& position);
 public:
 	Assembler(const std::vector<std::string>& str_vec);

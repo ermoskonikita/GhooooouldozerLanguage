@@ -4,6 +4,11 @@
 enum class TokenType {
 	Number,
 	Double,
+	Char,
+	True,
+	False,
+	Array,
+	String,
 	Plus,Minus,Star,Slash,Percent,
 	PlusPlus, MinusMinus,
 	Assign, PlusAssign, MinusAssign, StarAssign, SlashAssign, PercentAssign, ShlAssign, ShrAssign,
@@ -20,6 +25,7 @@ enum class TokenType {
 	Comma,
 	Print,
 	Input,
+	InputChar,
 	InputStr,
 	Length,
 	Func,
@@ -30,8 +36,6 @@ enum class TokenType {
 	For,
 	Break,Continue,
 	Identifier,
-	Array,
-	String,
 	End
 };
 

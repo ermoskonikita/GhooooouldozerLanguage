@@ -134,6 +134,10 @@ void Parser::parseFactor() {
 		advance();
 		target_bytecode->push_back("INPUT");
 	}
+	else if (cur == TokenType::InputChar) {
+		advance();
+		target_bytecode->push_back("INPUT_CHAR");
+	}
 	else if (cur == TokenType::InputStr) {
 		advance();
 		target_bytecode->push_back("INPUT_STR");
@@ -205,6 +209,18 @@ void Parser::parseFactor() {
 	}
 	else if (cur == TokenType::Double) {
 		target_bytecode->push_back("PUSH_DOUBLE " + current().text);
+		advance();
+	}
+	else if (cur == TokenType::Char) {
+		target_bytecode->push_back("PUSH_CHAR " + current().text);
+		advance();
+	}
+	else if (cur == TokenType::True) {
+		target_bytecode->push_back("PUSH 1");
+		advance();
+	}
+	else if (cur == TokenType::False) {
+		target_bytecode->push_back("PUSH 0");
 		advance();
 	}
 	else if (cur == TokenType::String) {

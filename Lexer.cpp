@@ -5,6 +5,7 @@
 Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
 	keywords.emplace("print",TokenType::Print);
 	keywords.emplace("input", TokenType::Input);
+	keywords.emplace("input_char", TokenType::InputChar);
 	keywords.emplace("input_str", TokenType::InputStr);
 	keywords.emplace("length", TokenType::Length);
 	keywords.emplace("func",TokenType::Func);
@@ -16,6 +17,8 @@ Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
 	keywords.emplace("break", TokenType::Break);
 	keywords.emplace("continue", TokenType::Continue);
 	keywords.emplace("array", TokenType::Array);
+	keywords.emplace("true", TokenType::True);
+	keywords.emplace("false", TokenType::False);
 }
 
 Token Lexer::GetNextToken() {
@@ -68,7 +71,9 @@ Token Lexer::GetNextToken() {
 		while (pos < src.size() && src[pos] != '"') {
 			if (src[pos] == '\\' && pos + 1 < src.size() 
 				&& (src[pos + 1] == 'n' ||
-					src[pos + 1] == 't' || 
+					src[pos + 1] == 't' ||
+					src[pos + 1] == '0' ||
+					src[pos + 1] == '\'' ||
 					src[pos + 1] == '"' ||
 					src[pos + 1] == '\\')) {
 
@@ -77,6 +82,8 @@ Token Lexer::GetNextToken() {
 
 				if (c == 'n') t.text.push_back('\n');
 				else if(c == 't') t.text.push_back('\t');
+				else if (c == '0') t.text.push_back('\0');
+				else if (c == '\'') t.text.push_back('\'');
 				else if(c == '"') t.text.push_back('\"');
 				else t.text.push_back('\\');
 
@@ -92,6 +99,39 @@ Token Lexer::GetNextToken() {
 		else pos++;
 
 		t.type = TokenType::String;
+	}
+	else if (src[pos] == '\'') {
+		pos++;
+
+		if (pos == src.size()) {
+			throw std::runtime_error(std::string("\' are missing!"));
+		}
+
+		if (src[pos] == '\\') {
+			pos++;
+			if (pos == src.size()) {
+				throw std::runtime_error(std::string("\' are missing!"));
+			}
+
+			if (src[pos] == 'n') t.text.push_back('\n');
+			else if (src[pos] == 't') t.text.push_back('\t');
+			else if (src[pos] == '0') t.text.push_back('\0');
+			else if (src[pos] == '\'') t.text.push_back('\'');
+			else if (src[pos] == '"') t.text.push_back('"');
+			else if (src[pos] == '\\') t.text.push_back('\\');
+			else {
+				throw std::runtime_error("Unknown escape sequence in char!");
+			}
+		}
+		else t.text.push_back(src[pos]);
+
+		pos++;
+		if (pos == src.size() || src[pos] != '\'') {
+			throw std::runtime_error(std::string("\' are missing!"));
+		}
+		else pos++;
+
+		t.type = TokenType::Char;
 	}
 	else {
 		char current = src[pos++];
