@@ -8,7 +8,6 @@ class Lexer {
 private:
 	std::string src;
 	size_t pos = 0;
-	std::unordered_map<std::string,TokenType> keywords;
 
 	Token GetNextToken();
 public:

@@ -69,6 +69,13 @@ enum class OpCode : uint8_t {
 	INPUT_CHAR = 0x31,
 	PUSH_DOUBLE = 0x32,
 
+	// Type conversions
+	TO_INT = 0x33,
+	TO_DOUBLE = 0x34,
+	TO_CHAR = 0x35,
+	TO_STR = 0x36,
+	TO_BOOL = 0x37,
+
 	// System
 	HALT = 0xFF
 };

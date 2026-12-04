@@ -824,6 +824,173 @@ void Virtual_Machine::run() {
 			stack.push_back(input_str());
 			break;
 		}
+		case OpCode::TO_INT:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on CAST_TO_INT!");
+			}
+
+			Value val = std::move(stack.back());
+			stack.pop_back();
+
+			if (std::holds_alternative<int32_t>(val)) {
+				stack.push_back(std::move(val));
+			}
+			else if (const double* dbl_num = std::get_if <double> (&val)) {
+				if (!std::isfinite(*dbl_num)) {
+					throw std::runtime_error("Floating-point overflow on CAST_TO_INT!");
+				}
+				if (*dbl_num >= static_cast<int64_t>(INT32_MAX) + 1 ||
+					*dbl_num <= static_cast<int64_t>(INT32_MIN) - 1) {
+					throw std::runtime_error("Overflow on CAST_TO_INT!");
+				}
+				stack.push_back(static_cast<int32_t>(*dbl_num));
+			}
+			else if (const char* ch = std::get_if<char>(&val)) {
+				stack.push_back(to_arith(*ch));
+			}
+			else if (std::string* str = std::get_if<std::string>(&val)) {
+				int32_t i_num = 0;
+				try {
+					size_t index = 0;
+					while (!str->empty() && std::isspace(static_cast<unsigned char>(str->back()))) str->pop_back();
+
+					i_num = std::stoi(*str, &index);
+					if (index != str->size()) {
+						throw std::runtime_error("Invalid operand on CAST_TO_INT!");
+					}
+				}
+				catch (std::exception&) {
+					throw std::runtime_error("Invalid operand on CAST_TO_INT!");
+				}
+				stack.push_back(i_num);
+			}
+			else {
+				throw std::runtime_error("Invalid operand type on CAST_TO_INT!");
+			}
+
+			break;
+		}
+		case OpCode::TO_DOUBLE:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on CAST_TO_DOUBLE!");
+			}
+
+			Value val = std::move(stack.back());
+			stack.pop_back();
+
+			if (const int32_t* num = std::get_if<int32_t>(&val)) {
+				stack.push_back(static_cast<double>(*num));
+			}
+			else if (std::holds_alternative<double>(val)) {
+				stack.push_back(std::move(val));
+			}
+			else if (const char* ch = std::get_if<char>(&val)) {
+				stack.push_back(static_cast<double>(to_arith(*ch)));
+			}
+			else if (std::string* str = std::get_if<std::string>(&val)) {
+				double d_num = 0;
+				try {
+					size_t index = 0;
+					while (!str->empty() && std::isspace(static_cast<unsigned char>(str->back()))) str->pop_back();
+
+					d_num = std::stod(*str, &index);
+					if (!std::isfinite(d_num)) {
+						throw std::runtime_error("Floating-point overflow on CAST_TO_DOUBLE!");
+					}
+					if (index != str->size()) {
+						throw std::runtime_error("Invalid operand on CAST_TO_DOUBLE!");
+					}
+				}
+				catch (std::exception&) {
+					throw std::runtime_error("Invalid operand on CAST_TO_DOUBLE!");
+				}
+				stack.push_back(d_num);
+			}
+			else {
+				throw std::runtime_error("Invalid operand type on CAST_TO_DOUBLE!");
+			}
+
+			break;
+		}
+		case OpCode::TO_CHAR:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on CAST_TO_CHAR!");
+			}
+
+			Value val = std::move(stack.back());
+			stack.pop_back();
+
+			if (const int32_t* num = std::get_if<int32_t>(&val)) {
+				if (*num >= 256 || *num < 0) {
+					throw std::runtime_error("Overflow on CAST_TO_CHAR!");
+				}
+				stack.push_back(static_cast<char>(static_cast<unsigned char>(*num)));
+			}
+			else if (const double* dbl_num = std::get_if <double>(&val)) {
+				if (!std::isfinite(*dbl_num)) {
+					throw std::runtime_error("Floating-point overflow on CAST_TO_CHAR!");
+				}
+				if (*dbl_num >= 256 || *dbl_num < 0) {
+					throw std::runtime_error("Overflow on CAST_TO_CHAR!");
+				}
+				stack.push_back(static_cast<char>(static_cast<unsigned char>(*dbl_num)));
+			}
+			else if (std::holds_alternative<char>(val)) {
+				stack.push_back(std::move(val));
+			}
+			else if (const std::string* str = std::get_if<std::string>(&val)) {
+				if (str->size() != 1) {
+					throw std::runtime_error("Invalid operand on CAST_TO_CHAR!");
+				}
+				stack.push_back((*str)[0]);
+			}
+			else {
+				throw std::runtime_error("Invalid operand type on CAST_TO_CHAR!");
+			}
+
+			break;
+		}
+		case OpCode::TO_STR:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on CAST_TO_STR!");
+			}
+
+			Value val = std::move(stack.back());
+			stack.pop_back();
+
+			if (const int32_t* num = std::get_if<int32_t>(&val)) {
+				stack.push_back(std::to_string(*num));
+			}
+			else if (const double* dbl_num = std::get_if <double>(&val)) {
+				std::ostringstream os;
+				os << *dbl_num;
+				stack.push_back(os.str());
+			}
+			else if (const char* ch = std::get_if<char>(&val)) {
+				stack.push_back(std::string(1,*ch));
+			}
+			else if (std::holds_alternative<std::string>(val)) {
+				stack.push_back(std::move(val));
+			}
+			else {
+				throw std::runtime_error("Invalid operand type on CAST_TO_STR!");
+			}
+
+			break;
+		}
+		case OpCode::TO_BOOL:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on CAST_TO_BOOL!");
+			}
+
+			stack.back() = static_cast<int32_t>(is_truthy(stack.back()));
+			break;
+		}
 		case OpCode::LEN:
 		{
 			if (stack.empty()) {

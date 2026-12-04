@@ -1,67 +1,79 @@
-func is_upper(ch) {
-    return ch >= 'A' && ch <= 'Z';
+// =========================================================
+// Тестовый скрипт для проверки приведения типов и input_str
+// =========================================================
+
+func sum_as_int(a, b) {
+    return int(a) + int(b);
 }
 
-// 1. Булевы литералы и истинность char
-b1 = true;
-b2 = false;
-print "true && !false = " + (b1 && !b2) + "\n";       // 1
-
-zero_ch = '\0';
-if (zero_ch) {
-    print "ERROR: null char is truthy!\n";
-} else {
-    print "'\\0' is falsy = 1\n";                      // 1
+func make_banner(ch_code, count, label) {
+    border = char(ch_code) * count;
+    return border + " " + string(label) + " " + border;
 }
 
-// 2. Символьные литералы и escape-последовательности
-c = 'c';
-sp = ' ';
-qt = '\'';
-sl = '\\';
-print "literals: [" + c + sp + qt + sl + "]\n";        // [c '\]
-print "tab\tand\nnewline via char:" + '\t' + 'X' + '\n';
+// 1. Базовые преобразования в int
+print "=== TO_INT ===\n";
+print int(3.99); print '\n';
+print int(-3.99); print '\n';
+print int(2147483647.9); print '\n';
+print int(-2147483648.9); print '\n';
+print int('A'); print '\n';
+print int("  -42   "); print '\n';
+print int(true); print '\n';
+print int(false); print '\n';
 
-// 3. Смешанная арифметика (char, int, double)
-print "3.5 * 'c' = " + (3.5 * c) + "\n";               // 346.5
-print "'c' / 2   = " + (c / 2) + "\n";                 // 49.5
-print "'c' + 1   = " + (c + 1) + "\n";                 // d
-print "2 + 'a'   = " + (2 + 'a') + "\n";               // c
-print "'c' - 2   = " + (c - 2) + "\n";                 // a
-print "'c' - 'a' = " + (c - 'a') + "\n";               // 2
-print "100 - 'c' = " + (100 - c) + "\n";               // 1
-print "'A' + ' ' = " + ('A' + sp) + "\n";              // 97
+// 2. Преобразования в double
+print "\n=== TO_DOUBLE ===\n";
+print double(42) + 0.5; print '\n';
+print double('A') + 0.25; print '\n';
+print double("  3.125  "); print '\n';
+print double(-10); print '\n';
 
-// 4. Повторение символа и работа со строками
-print "'*' * 5   = " + ('*' * 5) + "\n";               // *****
-print "3 * '!'   = " + (3 * '!') + "\n";               // !!!
+// 3. Преобразования в char (включая старшие байты 128..255)
+print "\n=== TO_CHAR ===\n";
+print char(65); print '\n';
+print char(66.9); print '\n';
+print int(char(255.9)); print '\n';
+print char("Z"); print '\n';
 
-s = "hello";
-s[0] = 'H';
-s[4] = 33;                                             // '!' по коду
-print "modified str = " + s + "\n";                    // Hell!
+// 4. Преобразования в string и конкатенация
+print "\n=== TO_STR ===\n";
+print string(123) + string(45); print '\n';
+print string(3.5); print '\n';
+print string('!'); print '\n';
+print string("already_str"); print '\n';
 
-// 5. Сравнения, функции и гетерогенный массив
-print "s[0] == 'H' : " + (s[0] == 'H') + "\n";         // 1
-print "'A' == 65.0 : " + ('A' == 65.0) + "\n";         // 1
-print "'a' < 'z'   : " + ('a' < 'z') + "\n";           // 1
-print "is_upper('G'): " + is_upper('G') + "\n";        // 1
-print "is_upper('g'): " + is_upper('g') + "\n";        // 0
+// 5. Преобразования в bool
+print "\n=== TO_BOOL ===\n";
+print bool(0); print '\n';
+print bool(-7); print '\n';
+print bool(0.0); print '\n';
+print bool(0.001); print '\n';
+print bool('\0'); print '\n';
+print bool('a'); print '\n';
+print bool(""); print '\n';
+print bool("false"); print '\n';
 
-array mix[4];
-mix[0] = true;
-mix[1] = 'Z';
-mix[2] = 3.14;
-mix[3] = "ok";
-print "mix = ";
-print mix;                                             // [1, Z, 3.14, ok]
-print "\n";
+// 6. Вложенные выражения, функции и работа со строками/массивами
+print "\n=== FUNCTIONS & NESTED ===\n";
+print make_banner(61, 5, sum_as_int("19", 23.8)); print '\n';
 
-// 6. Интерактивный ввод char и bool
-print "Enter one char: ";
-user_ch = input_char;
-print "Code of '" + user_ch + "' = " + (user_ch + '\0') + "\n";
+array nums[3];
+nums[0] = "10";
+nums[1] = 20.9;
+nums[2] = '!'; // код 33
 
-print "Enter true or false: ";
-user_bool = input;
-print "Inverted bool = " + (!user_bool) + "\n";
+total = 0;
+for (i = 0; i < length(nums); i++) {
+    total += int(nums[i]);
+}
+print "Array sum as int: " + string(total) + "\n";
+
+// 7. Проверка input_str (введите, например, число и произвольную строку)
+print "\n=== INPUT_STR ===\n";
+print "Enter a number as string: ";
+s_num = input_str;
+print "Enter any text: ";
+s_text = input_str;
+
+print "Result: " + s_text + " -> " + string(int(s_num) * 2) + "\n";

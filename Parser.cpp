@@ -134,13 +134,30 @@ void Parser::parseFactor() {
 		advance();
 		target_bytecode->push_back("INPUT");
 	}
+	else if (cur == TokenType::InputStr) {
+		advance();
+		target_bytecode->push_back("INPUT_STR");
+	}
 	else if (cur == TokenType::InputChar) {
 		advance();
 		target_bytecode->push_back("INPUT_CHAR");
 	}
-	else if (cur == TokenType::InputStr) {
+	else if (
+		cur == TokenType::IntCast ||
+		cur == TokenType::DoubleCast ||
+		cur == TokenType::CharCast ||
+		cur == TokenType::StringCast ||
+		cur == TokenType::BoolCast) {
 		advance();
-		target_bytecode->push_back("INPUT_STR");
+		expect(TokenType::LParen, "Expected (!");
+		parseAssign();
+		expect(TokenType::RParen, "Expected )!");
+		
+		if(cur == TokenType::IntCast) target_bytecode->push_back("TO_INT");
+		else if (cur == TokenType::DoubleCast) target_bytecode->push_back("TO_DOUBLE");
+		else if (cur == TokenType::CharCast) target_bytecode->push_back("TO_CHAR");
+		else if (cur == TokenType::StringCast) target_bytecode->push_back("TO_STR");
+		else if (cur == TokenType::BoolCast) target_bytecode->push_back("TO_BOOL");
 	}
 	else if (cur == TokenType::Length) {
 		advance();

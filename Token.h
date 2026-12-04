@@ -9,6 +9,7 @@ enum class TokenType {
 	False,
 	Array,
 	String,
+	IntCast,DoubleCast,CharCast,StringCast,BoolCast,
 	Plus,Minus,Star,Slash,Percent,
 	PlusPlus, MinusMinus,
 	Assign, PlusAssign, MinusAssign, StarAssign, SlashAssign, PercentAssign, ShlAssign, ShrAssign,

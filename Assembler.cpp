@@ -3,7 +3,7 @@
 #include <cstring>
 #include <cmath>
 
-static const std::unordered_map<std::string, OpCode> SimpleOps = {
+static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
 		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },
 		{ "ADD", OpCode::ADD },{ "SUB", OpCode::SUB },{ "MUL", OpCode::MUL },
 		{ "DIV", OpCode::DIV },{ "MOD", OpCode::MOD },{ "NEG", OpCode::NEG },
@@ -20,6 +20,8 @@ static const std::unordered_map<std::string, OpCode> SimpleOps = {
 		{ "LOAD_LOCAL", OpCode::LOAD_LOCAL },{ "STORE_LOCAL", OpCode::STORE_LOCAL },
 		{ "LOAD_LOCAL_INDEX", OpCode::LOAD_LOCAL_INDEX },{ "STORE_LOCAL_INDEX", OpCode::STORE_LOCAL_INDEX },
 		{ "ALLOC_LOCAL", OpCode::ALLOC_LOCAL },
+		{ "TO_INT", OpCode::TO_INT },{ "TO_DOUBLE", OpCode::TO_DOUBLE },{ "TO_CHAR", OpCode::TO_CHAR },
+		{ "TO_STR", OpCode::TO_STR },{ "TO_BOOL", OpCode::TO_BOOL },
 		{ "SWAP", OpCode::SWAP },{ "SWAP3", OpCode::SWAP3 },{ "HALT", OpCode::HALT }
 };
 
@@ -42,7 +44,7 @@ void Assembler::PushArg(std::vector<uint8_t>& bytecode, size_t& i) {
 		size_t index = 0;
 		arg = std::stoi(op_vector[i],&index);
 		if (index != op_vector[i].size()) {
-			throw std::runtime_error("Trailing characters!");
+			throw std::runtime_error("Assembler: Fatal error!");
 		}
 	}
 	catch (...) {
@@ -61,7 +63,7 @@ void Assembler::PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i) {
 		size_t index = 0;
 		arg = std::stod(op_vector[i],&index);
 		if(index != op_vector[i].size()) {
-			throw std::runtime_error("Trailing characters!");
+			throw std::runtime_error("Assembler: Fatal error!");
 		}
 		if (!std::isfinite(arg)) {
 			throw std::runtime_error("Assembler: Fatal error!");

@@ -2,24 +2,31 @@
 #include <stdexcept>
 #include <cctype>
 
-Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {
-	keywords.emplace("print",TokenType::Print);
-	keywords.emplace("input", TokenType::Input);
-	keywords.emplace("input_char", TokenType::InputChar);
-	keywords.emplace("input_str", TokenType::InputStr);
-	keywords.emplace("length", TokenType::Length);
-	keywords.emplace("func",TokenType::Func);
-	keywords.emplace("return", TokenType::Return);
-	keywords.emplace("if", TokenType::If);
-	keywords.emplace("else", TokenType::Else);
-	keywords.emplace("while", TokenType::While);
-	keywords.emplace("for", TokenType::For);
-	keywords.emplace("break", TokenType::Break);
-	keywords.emplace("continue", TokenType::Continue);
-	keywords.emplace("array", TokenType::Array);
-	keywords.emplace("true", TokenType::True);
-	keywords.emplace("false", TokenType::False);
-}
+static const std::unordered_map<std::string_view, TokenType> keywords = {
+	{ "print", TokenType::Print },
+	{ "input", TokenType::Input },
+	{ "input_char", TokenType::InputChar },
+	{ "input_str", TokenType::InputStr },
+	{ "int", TokenType::IntCast },
+	{ "double", TokenType::DoubleCast },
+	{ "char", TokenType::CharCast },
+	{ "string", TokenType::StringCast },
+	{ "bool", TokenType::BoolCast },
+	{ "length", TokenType::Length },
+	{ "func", TokenType::Func },
+	{ "return", TokenType::Return },
+	{ "if", TokenType::If },
+	{ "else", TokenType::Else },
+	{ "while", TokenType::While },
+	{ "for", TokenType::For },
+	{ "break", TokenType::Break },
+	{ "continue", TokenType::Continue },
+	{ "array", TokenType::Array },
+	{ "true", TokenType::True },
+	{ "false", TokenType::False }
+};
+
+Lexer::Lexer(std::string str) : src(std::move(str)),pos(0) {}
 
 Token Lexer::GetNextToken() {
 	Token t;
