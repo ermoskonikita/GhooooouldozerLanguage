@@ -7,6 +7,7 @@ static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
 		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },
 		{ "ADD", OpCode::ADD },{ "SUB", OpCode::SUB },{ "MUL", OpCode::MUL },
 		{ "DIV", OpCode::DIV },{ "MOD", OpCode::MOD },{ "NEG", OpCode::NEG },
+		{ "INC", OpCode::INC },{ "DEC", OpCode::DEC },
 		{ "BAND", OpCode::BAND },{ "BOR", OpCode::BOR },{ "BXOR", OpCode::BXOR },
 		{ "BNOT", OpCode::BNOT },{ "SHL", OpCode::SHL },{ "SHR", OpCode::SHR },
 		{ "LT", OpCode::LT },{ "LE", OpCode::LE },{ "GT", OpCode::GT },

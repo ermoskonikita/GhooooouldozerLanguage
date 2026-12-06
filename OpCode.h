@@ -76,6 +76,10 @@ enum class OpCode : uint8_t {
 	TO_STR = 0x36,
 	TO_BOOL = 0x37,
 
+	// Increment & Decrement
+	INC = 0x38,
+	DEC = 0x39,
+
 	// System
 	HALT = 0xFF
 };

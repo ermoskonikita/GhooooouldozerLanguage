@@ -69,11 +69,13 @@ void Virtual_Machine::pop_two(Value& right, Value& left) {
 	stack.pop_back();
 }
 
-Value Virtual_Machine::input_num() {
+Value Virtual_Machine::input_num(const Value& prnt_val) {
 	Value val;
 
 	std::string str;
 	do {
+		print_value(prnt_val);
+
 		if (!std::getline(std::cin, str)) {
 			throw std::runtime_error("Unexpected end of input!");
 		}
@@ -150,9 +152,11 @@ Value Virtual_Machine::input_num() {
 	return val;
 }
 
-char Virtual_Machine::input_char() {
+char Virtual_Machine::input_char(const Value& prnt_val) {
 	std::string ch;
 	do {
+		print_value(prnt_val);
+
 		if (!std::getline(std::cin, ch)) {
 			throw std::runtime_error("Unexpected end of input!");
 		}
@@ -166,8 +170,9 @@ char Virtual_Machine::input_char() {
 	return ch[0];
 }
 
-std::string Virtual_Machine::input_str() {
+std::string Virtual_Machine::input_str(const Value& prnt_val) {
 	std::string str;
+	print_value(prnt_val);
 	if (!std::getline(std::cin, str)) {
 		throw std::runtime_error("Unexpected end of input!");
 	}
@@ -571,13 +576,49 @@ void Virtual_Machine::run() {
 				if (*num == INT32_MIN) {
 					throw std::runtime_error("Overflow on NEG!");
 				}
-				stack.back() = -*num;
+				*num = -*num;
 			}
-			else if (double* num = std::get_if<double>(&stack.back())) {
-				stack.back() = -*num;
+			else if (double* dbl_num = std::get_if<double>(&stack.back())) {
+				*dbl_num = -*dbl_num;
 			}
 			else {
 				throw std::runtime_error("Invalid operand types on NEG!");
+			}
+
+			break;
+		}
+		case OpCode::INC:
+		case OpCode::DEC:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on increment/decrement!");
+			}
+
+			if (int32_t* num = std::get_if<int32_t>(&stack.back())) {
+				if ((*num == INT32_MIN && code == OpCode::DEC) ||
+					(*num == INT32_MAX && code == OpCode::INC)) {
+					throw std::runtime_error("Overflow on increment/decrement!");
+				}
+				if (code == OpCode::INC) ++(*num);
+				else --(*num);
+			}
+			else if (double* dbl_num = std::get_if<double>(&stack.back())) {
+				if (code == OpCode::INC) ++(*dbl_num);
+				else --(*dbl_num);
+				if (!std::isfinite(*dbl_num)) {
+					throw std::runtime_error("Floating-point overflow on increment/decrement!");
+				}
+			}
+			else if (char* ch = std::get_if<char>(&stack.back())) {
+				if ((to_arith(*ch) == 0 && code == OpCode::DEC) ||
+					(to_arith(*ch) == 255 && code == OpCode::INC)) {
+					throw std::runtime_error("Overflow on increment/decrement!");
+				}
+				if (code == OpCode::INC) ++(*ch);
+				else --(*ch);
+			}
+			else {
+				throw std::runtime_error("Invalid operand type on increment/decrement!");
 			}
 
 			break;
@@ -628,7 +669,7 @@ void Virtual_Machine::run() {
 			}
 
 			if (int32_t* num = std::get_if<int32_t>(&stack.back())) {
-				stack.back() = ~*num;
+				*num = ~*num;
 			}
 			else {
 				throw std::runtime_error("Invalid operand types on BNOT!");
@@ -810,18 +851,19 @@ void Virtual_Machine::run() {
 			stack.pop_back();
 			break;
 		case OpCode::INPUT:
-		{
-			stack.push_back(input_num());
-			break;
-		}
 		case OpCode::INPUT_CHAR:
-		{
-			stack.push_back(input_char());
-			break;
-		}
 		case OpCode::INPUT_STR:
 		{
-			stack.push_back(input_str());
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on INPUT!");
+			}
+
+			Value val = std::move(stack.back());
+			stack.pop_back();
+
+			if(code == OpCode::INPUT) stack.push_back(input_num(val));
+			else if (code == OpCode::INPUT_CHAR) stack.push_back(input_char(val));
+			else stack.push_back(input_str(val));
 			break;
 		}
 		case OpCode::TO_INT:

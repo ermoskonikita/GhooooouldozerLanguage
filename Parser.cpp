@@ -130,17 +130,23 @@ void Parser::parseFactor() {
 		parseFactor();
 		target_bytecode->push_back("NEG");
 	}
-	else if (cur == TokenType::Input) {
+	else if (
+		cur == TokenType::Input ||
+		cur == TokenType::InputStr ||
+		cur == TokenType::InputChar) {
 		advance();
-		target_bytecode->push_back("INPUT");
-	}
-	else if (cur == TokenType::InputStr) {
-		advance();
-		target_bytecode->push_back("INPUT_STR");
-	}
-	else if (cur == TokenType::InputChar) {
-		advance();
-		target_bytecode->push_back("INPUT_CHAR");
+		if (current().type == TokenType::LParen) {
+			advance();
+			parseAssign();
+			expect(TokenType::RParen, "Expected )!");
+		}
+		else {
+			target_bytecode->push_back("PUSH_STR 0 ");
+		}
+		
+		if(cur == TokenType::Input) target_bytecode->push_back("INPUT");
+		else if (cur == TokenType::InputStr) target_bytecode->push_back("INPUT_STR");
+		else target_bytecode->push_back("INPUT_CHAR");
 	}
 	else if (
 		cur == TokenType::IntCast ||
@@ -177,9 +183,6 @@ void Parser::parseFactor() {
 		target_bytecode->push_back("LEN");
 	}
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
-		std::string in_or_dePush;
-		if (cur == TokenType::PlusPlus) in_or_dePush = "PUSH 1";
-		else in_or_dePush = "PUSH -1";
 
 		if (pos + 2 < token_vec.size() && token_vec[pos + 1].type == TokenType::Identifier
 			&& token_vec[pos + 2].type != TokenType::LParen) {
@@ -192,8 +195,7 @@ void Parser::parseFactor() {
 				VarInfo var = getVar(id_name);
 				emitLoad(var);
 
-				target_bytecode->push_back(std::move(in_or_dePush));
-				target_bytecode->push_back("ADD");
+				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
 				target_bytecode->push_back("DUP");
 
 				emitStore(var);
@@ -209,8 +211,7 @@ void Parser::parseFactor() {
 				VarInfo var = getAnyVar(id_name);
 				emitLoadIndex(var);
 
-				target_bytecode->push_back(std::move(in_or_dePush));
-				target_bytecode->push_back("ADD");
+				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
 				target_bytecode->push_back("DUP");
 				target_bytecode->push_back("SWAP3");
 
@@ -285,20 +286,16 @@ void Parser::parseFactor() {
 			expect(TokenType::RBracket, "Expected ]!");
 
 			VarInfo var = getAnyVar(id_name);
-			if (current().type == TokenType::PlusPlus || current().type == TokenType::MinusMinus) {
+
+			TokenType cur_inc_dec = current().type;
+			if (cur_inc_dec == TokenType::PlusPlus || cur_inc_dec == TokenType::MinusMinus) {
 				target_bytecode->push_back("DUP");
-
-				std::string in_or_dePush;
-				if (current().type == TokenType::PlusPlus) in_or_dePush = "PUSH 1";
-				else in_or_dePush = "PUSH -1";
-
 				advance();
 
 				emitLoadIndex(var);
 
 				target_bytecode->push_back("DUP");
-				target_bytecode->push_back(std::move(in_or_dePush));
-				target_bytecode->push_back("ADD");
+				target_bytecode->push_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
 
 				target_bytecode->push_back("SWAP");
 				target_bytecode->push_back("SWAP3");
@@ -310,19 +307,14 @@ void Parser::parseFactor() {
 			}
 		}
 		else if (cur_in_id == TokenType::PlusPlus || cur_in_id == TokenType::MinusMinus) {
-			std::string in_or_dePush;
-			if (cur_in_id == TokenType::PlusPlus) in_or_dePush = "PUSH 1";
-			else in_or_dePush = "PUSH -1";
-
 			advance();
 
 			VarInfo var = getVar(id_name);
 			emitLoad(var);
 
 			target_bytecode->push_back("DUP");
-			target_bytecode->push_back(std::move(in_or_dePush));
-			target_bytecode->push_back("ADD");
-
+			target_bytecode->push_back(cur_in_id == TokenType::PlusPlus ? "INC" : "DEC");
+		
 			emitStore(var);
 		}
 		else {

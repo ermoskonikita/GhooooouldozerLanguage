@@ -37,9 +37,9 @@ private:
 	char read_char();
 	int32_t pop_int(const char* error_msg);
 	void pop_two(Value& right, Value& left);
-	Value input_num();
-	char input_char();
-	std::string input_str();
+	Value input_num(const Value& prnt_val);
+	char input_char(const Value& prnt_val);
+	std::string input_str(const Value& prnt_val);
 	Value& get_var_slot(int32_t adr, bool is_local);
 	bool is_truthy(const Value& val) const;
 	void print_value(const Value& val) const;

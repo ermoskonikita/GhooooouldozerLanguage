@@ -1,79 +1,44 @@
-// =========================================================
-// Тестовый скрипт для проверки приведения типов и input_str
-// =========================================================
+// 1. Test increment (INC) and decrement (DEC) for different types
+int_val = 10;
+print "Start int: " + int_val + "\n";
+int_val++;
+print "After INC: " + int_val + "\n";
+int_val--;
+int_val--;
+print "After two DEC: " + int_val + "\n";
 
-func sum_as_int(a, b) {
-    return int(a) + int(b);
+dbl_val = 2.5;
+dbl_val++;
+print "Double after INC: " + dbl_val + "\n";
+dbl_val--;
+print "Double after DEC: " + dbl_val + "\n";
+
+ch_val = 'A';
+ch_val++;
+print "Char after INC ('A' -> 'B'): " + ch_val + "\n";
+ch_val--;
+print "Char after DEC ('B' -> 'A'): " + ch_val + "\n";
+
+// 2. Test input with prompts in parentheses and without them
+name = input_str("Enter your name: ");
+age = input("Enter your age (try entering letters first to test the retry loop): ");
+grade = input_char("Enter your grade (single character): ");
+
+print "\nHello, " + name + "! Age: " + age + ", grade: " + grade + "\n";
+
+// Test backward compatibility (input without parentheses)
+print "Enter any number (testing legacy input syntax): ";
+legacy_num = input;
+print "You entered: " + legacy_num + "\n";
+
+// 3. Test dynamic prompt in a loop with arrays and increment
+array arr[3];
+i = 0;
+while (i < length(arr)) {
+    arr[i] = input("Enter array element [" + i + "]: ");
+    i++;
 }
 
-func make_banner(ch_code, count, label) {
-    border = char(ch_code) * count;
-    return border + " " + string(label) + " " + border;
-}
-
-// 1. Базовые преобразования в int
-print "=== TO_INT ===\n";
-print int(3.99); print '\n';
-print int(-3.99); print '\n';
-print int(2147483647.9); print '\n';
-print int(-2147483648.9); print '\n';
-print int('A'); print '\n';
-print int("  -42   "); print '\n';
-print int(true); print '\n';
-print int(false); print '\n';
-
-// 2. Преобразования в double
-print "\n=== TO_DOUBLE ===\n";
-print double(42) + 0.5; print '\n';
-print double('A') + 0.25; print '\n';
-print double("  3.125  "); print '\n';
-print double(-10); print '\n';
-
-// 3. Преобразования в char (включая старшие байты 128..255)
-print "\n=== TO_CHAR ===\n";
-print char(65); print '\n';
-print char(66.9); print '\n';
-print int(char(255.9)); print '\n';
-print char("Z"); print '\n';
-
-// 4. Преобразования в string и конкатенация
-print "\n=== TO_STR ===\n";
-print string(123) + string(45); print '\n';
-print string(3.5); print '\n';
-print string('!'); print '\n';
-print string("already_str"); print '\n';
-
-// 5. Преобразования в bool
-print "\n=== TO_BOOL ===\n";
-print bool(0); print '\n';
-print bool(-7); print '\n';
-print bool(0.0); print '\n';
-print bool(0.001); print '\n';
-print bool('\0'); print '\n';
-print bool('a'); print '\n';
-print bool(""); print '\n';
-print bool("false"); print '\n';
-
-// 6. Вложенные выражения, функции и работа со строками/массивами
-print "\n=== FUNCTIONS & NESTED ===\n";
-print make_banner(61, 5, sum_as_int("19", 23.8)); print '\n';
-
-array nums[3];
-nums[0] = "10";
-nums[1] = 20.9;
-nums[2] = '!'; // код 33
-
-total = 0;
-for (i = 0; i < length(nums); i++) {
-    total += int(nums[i]);
-}
-print "Array sum as int: " + string(total) + "\n";
-
-// 7. Проверка input_str (введите, например, число и произвольную строку)
-print "\n=== INPUT_STR ===\n";
-print "Enter a number as string: ";
-s_num = input_str;
-print "Enter any text: ";
-s_text = input_str;
-
-print "Result: " + s_text + " -> " + string(int(s_num) * 2) + "\n";
+print "Final array: ";
+print arr;
+print "\n";
