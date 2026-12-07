@@ -16,9 +16,8 @@ int main() {
 		if (!file.is_open()) throw std::runtime_error("Failed to open file!");
 		std::stringstream buf;
 		buf << file.rdbuf();
-		std::string src = buf.str();
 
-		Lexer lexer(src);
+		Lexer lexer(std::move(buf).str());
 		Parser parser(lexer.tokenize());
 		parser.parse();
 

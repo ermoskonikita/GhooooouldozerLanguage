@@ -1,5 +1,9 @@
-x64/
+# CMake build directories
+out/
+build/
+
+# Visual Studio cache & legacy project files
 .vs/
-*.sin
-*.vcxproj*
+x64/
 *.sln
+*.vcxproj*

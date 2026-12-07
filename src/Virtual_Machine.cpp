@@ -356,13 +356,19 @@ void Virtual_Machine::run() {
 				}
 				else if constexpr (
 					(std::is_same_v<L, std::string> && std::is_same_v<R, double>) ||
-					(std::is_same_v<L, double> && std::is_same_v<R, std::string>) ||
-					(std::is_same_v<L, char> && std::is_same_v<R, std::string>) ||
-					(std::is_same_v<L, std::string> && std::is_same_v<R, char>)
+					(std::is_same_v<L, double> && std::is_same_v<R, std::string>)
 					) {
 					std::ostringstream oss;
 					oss << l << r;
 					stack.push_back(oss.str());
+				}
+				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, char>) {
+					l.push_back(r);
+					stack.push_back(std::move(l));
+				}
+				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, std::string>) {
+					r.insert(0,1,l);
+					stack.push_back(std::move(r));
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, std::string>) {
 					l += r;
