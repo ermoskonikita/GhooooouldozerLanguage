@@ -1,4 +1,4 @@
-#include "Virtual_Machine.h"
+	#include "Virtual_Machine.h"
 #include "OpCode.h"
 #include <iostream>
 #include <stdexcept>
@@ -288,6 +288,10 @@ void Virtual_Machine::run() {
 			if (len < 0 || static_cast<size_t>(len) > bytecode.size() - ip) {
 				throw std::runtime_error("Unexpected end of bytecode while reading operand!");
 			}
+			if (len > 10'000'000) {
+				throw std::runtime_error("String operand exceeds maximum allowed length!");
+			}
+
 			std::string str(reinterpret_cast<const char*>(bytecode.data() + ip), static_cast<size_t>(len));
 			ip += static_cast<size_t>(len);
 			stack.push_back(std::move(str));
@@ -325,10 +329,10 @@ void Virtual_Machine::run() {
 					if (sum > INT32_MAX || sum < INT32_MIN) {
 						throw std::runtime_error("Overflow on ADD!");
 					}
-					stack.push_back(static_cast<int32_t>(sum));
+					stack.emplace_back(static_cast<int32_t>(sum));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, char>) {
-					stack.push_back(to_arith(l) + to_arith(r));
+					stack.emplace_back(to_arith(l) + to_arith(r));
 				}
 				else if constexpr (
 					(std::is_same_v<L, int32_t> && std::is_same_v<R, char>) || 
@@ -338,21 +342,21 @@ void Virtual_Machine::run() {
 					if (sum > 255 || sum < 0) {
 						throw std::runtime_error("Overflow on ADD!");
 					}
-					stack.push_back(static_cast<char>(sum));
+					stack.emplace_back(static_cast<char>(sum));
 				}
 				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
 					double res = static_cast<double>(to_arith(l)) + to_arith(r);
 					if (!std::isfinite(res)) {
 						throw std::runtime_error("Floating-point overflow on ADD!");
 					}
-					stack.push_back(res);
+					stack.emplace_back(res);
 				}
 				else if constexpr (std::is_same_v<L, int32_t> && std::is_same_v<R, std::string>) {
-					stack.push_back(std::to_string(l) + r);
+					stack.emplace_back(std::to_string(l) + r);
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, int32_t>) {
 					l += std::to_string(r);
-					stack.push_back(std::move(l));
+					stack.emplace_back(std::move(l));
 				}
 				else if constexpr (
 					(std::is_same_v<L, std::string> && std::is_same_v<R, double>) ||
@@ -360,19 +364,19 @@ void Virtual_Machine::run() {
 					) {
 					std::ostringstream oss;
 					oss << l << r;
-					stack.push_back(oss.str());
+					stack.emplace_back(std::move(oss).str());
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, char>) {
 					l.push_back(r);
-					stack.push_back(std::move(l));
+					stack.emplace_back(std::move(l));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, std::string>) {
 					r.insert(0,1,l);
-					stack.push_back(std::move(r));
+					stack.emplace_back(std::move(r));
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, std::string>) {
 					l += r;
-					stack.push_back(std::move(l));
+					stack.emplace_back(std::move(l));
 				}
 				else {
 					throw std::runtime_error("Invalid operand types on ADD!");
