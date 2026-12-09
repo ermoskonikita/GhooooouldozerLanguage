@@ -2,6 +2,31 @@
 #include <stdexcept>
 #include <iostream>
 #include <unordered_set>
+#include "MethodID.h"
+
+static uint16_t resolveMethodID(std::string_view name) {
+	static const std::unordered_map<std::string_view, MethodID> methods = {
+		{ "push_back",  MethodID::PUSH_BACK },
+		{ "pop_back",   MethodID::POP_BACK },
+		{ "push_front", MethodID::PUSH_FRONT },
+		{ "pop_front",  MethodID::POP_FRONT },
+		{ "insert",     MethodID::INSERT },
+		{ "erase",      MethodID::ERASE },
+		{ "clear",      MethodID::CLEAR },
+		{ "resize",     MethodID::RESIZE },
+		{ "size",       MethodID::SIZE },
+		{ "empty",      MethodID::EMPTY },
+		{ "front",      MethodID::FRONT },
+		{ "back",       MethodID::BACK },
+		{ "find",       MethodID::FIND }
+	};
+
+	auto it = methods.find(name);
+	if (it == methods.end()) {
+		throw std::runtime_error("Unknown method: " + std::string(name));
+	}
+	return static_cast<uint16_t>(it->second);
+}
 
 Parser::Parser(std::vector<Token> t_vec) : token_vec(std::move(t_vec)),target_bytecode(&main_bytecode) {}
 
@@ -317,6 +342,10 @@ void Parser::parseFactor() {
 		
 			emitStore(var);
 		}
+		else if(cur_in_id == TokenType::Dot) {
+			VarInfo var = getAnyVar(id_name);
+			emitLoad(var);
+		}
 		else {
 			VarInfo var = getVar(id_name);
 			emitLoad(var);
@@ -328,6 +357,44 @@ void Parser::parseFactor() {
 		expect(TokenType::RParen, "Expected )!");
 	}
 	else throw std::runtime_error("Expected expression or number!");
+
+	while (current().type == TokenType::Dot) {
+		advance();
+		const std::string& method_name = current().text;
+		expect(TokenType::Identifier, "Expected name of method!");
+		expect(TokenType::LParen, "Expected (!");
+		uint8_t params_counter = 0;
+		while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
+			if (current().type == TokenType::Identifier &&  pos + 1 < token_vec.size() &&
+				(token_vec[pos + 1].type == TokenType::Comma ||
+				token_vec[pos + 1].type == TokenType::RParen)) {
+				VarInfo var = getAnyVar(current().text);
+				emitLoad(var);
+				advance();
+			}
+			else {
+				parseAssign();
+			}
+			
+			if (params_counter < UINT8_MAX) {
+				params_counter++;
+			}
+			else {
+				throw std::runtime_error("Number of params limit exceeded(<256)!");
+			}
+			if (pos < token_vec.size() &&
+				token_vec[pos].type == TokenType::Comma) {
+				advance();
+				if (current().type == TokenType::RParen) {
+					throw std::runtime_error("Expected expression or identifier after comma!");
+				}
+			}
+			else break;
+		}
+		expect(TokenType::RParen, "Expected )!");
+		target_bytecode->push_back("CALL_METHOD " + std::to_string(resolveMethodID(method_name))
+			+ ' ' + std::to_string(params_counter));
+	}
 }
 
 void Parser::parseTerm() {
@@ -765,7 +832,12 @@ void Parser::parseStatement() {
 		const std::string& id_name = current().text;
 		expect(TokenType::Identifier, "Expected array name!");
 		expect(TokenType::LBracket, "Expected [!");
-		parseAssign();
+		if (current().type != TokenType::RBracket) {
+			parseAssign();
+		}
+		else {
+			target_bytecode->push_back("PUSH 0");
+		}
 		expect(TokenType::RBracket, "Expected ]!");
 		expect(TokenType::Semicolon, "Expected semicolon!");
 

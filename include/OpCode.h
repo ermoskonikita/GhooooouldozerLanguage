@@ -1,6 +1,9 @@
 #pragma once
 #include <cstdint>
 
+inline constexpr size_t MAX_ARRAY_SIZE = 10'000'000;
+inline constexpr size_t MAX_STRING_SIZE = 10'000'000;
+
 enum class OpCode : uint8_t {
 	// Stack manipulation
 	PUSH = 0x01,
@@ -79,6 +82,9 @@ enum class OpCode : uint8_t {
 	// Increment & Decrement
 	INC = 0x38,
 	DEC = 0x39,
+
+	// Methods
+	CALL_METHOD = 0x3A,
 
 	// System
 	HALT = 0xFF

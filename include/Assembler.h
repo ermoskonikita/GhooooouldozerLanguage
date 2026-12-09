@@ -14,6 +14,8 @@ private:
 	void PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i);
 	void PushCharArg(std::vector<uint8_t>& bytecode, size_t& i);
 	void PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& position);
+	void PushUint16Arg(std::vector<uint8_t>& bytecode, size_t& i);
+	void PushUint8Arg(std::vector<uint8_t>& bytecode, size_t& i);
 public:
 	Assembler(const std::vector<std::string>& str_vec);
 	std::vector<uint8_t> Compile();

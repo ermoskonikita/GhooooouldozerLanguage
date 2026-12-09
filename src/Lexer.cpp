@@ -309,6 +309,7 @@ Token Lexer::GetNextToken() {
 		case '{':t.type = TokenType::LBrace; break;
 		case '}':t.type = TokenType::RBrace; break;
 		case ',':t.type = TokenType::Comma; break;
+		case '.':t.type = TokenType::Dot; break;
 		case ';':t.type = TokenType::Semicolon; break;
 		default: throw std::runtime_error(std::string("Unknown symbol: ") + current); break;
 		}

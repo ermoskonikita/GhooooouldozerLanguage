@@ -1,5 +1,6 @@
-	#include "Virtual_Machine.h"
+#include "Virtual_Machine.h"
 #include "OpCode.h"
+#include "MethodID.h"
 #include <iostream>
 #include <stdexcept>
 #include <type_traits>
@@ -7,6 +8,7 @@
 #include <cmath>
 #include <cctype>
 #include <sstream>
+#include <algorithm>
 
 namespace {
 	template <typename T>
@@ -29,6 +31,15 @@ int32_t Virtual_Machine::read_int32() {
 	}
 
 	return static_cast<int32_t>(arg);
+}
+
+uint16_t Virtual_Machine::read_uint16() {
+	uint16_t arg = 0;
+	for (int i = 0; i < 2; i++) {
+		arg |= static_cast<uint16_t>(bytecode[ip++]) << (8 * i);
+	}
+
+	return arg;
 }
 
 double Virtual_Machine::read_double() {
@@ -242,6 +253,190 @@ void Virtual_Machine::print_value(const Value& val) const {
 			static_assert(sizeof(V) == 0, "Unhandled type in print_value!");
 		}
 		}, val);
+}
+
+void Virtual_Machine::exec_method(uint16_t method_id, uint8_t argc) {
+	if (stack.size() < static_cast<size_t>(argc) + 1) {
+		throw std::runtime_error("Stack underflow on CALL_METHOD!");
+	}
+
+	size_t receiver_idx = stack.size() - 1 - argc;
+
+	MethodID method = static_cast<MethodID>(method_id);
+
+	if (ArrayRef* arr = std::get_if<ArrayRef>(&stack[receiver_idx])) {
+
+		if (arr->arr_ptr >= heap.size()) {
+			throw std::runtime_error("Invalid array pointer on CALL_METHOD!");
+		}
+
+		std::deque<Value>& heap_arr = heap[arr->arr_ptr];
+		if (method == MethodID::PUSH_BACK) {
+			if (argc != 1) {
+				throw std::runtime_error("Invalid argument count on push_back!");
+			}
+
+			if (heap_arr.size() >= MAX_ARRAY_SIZE) {
+				throw std::runtime_error("Array size limit exceeded on push_back!");
+			}
+
+			heap_arr.push_back(std::move(stack.back()));
+			stack.pop_back();
+		}
+		else if (method == MethodID::POP_BACK) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on pop_back!");
+			}
+
+			if (heap_arr.empty()) {
+				throw std::runtime_error("Array underflow on pop_back!");
+			}
+
+			stack[receiver_idx] = std::move(heap_arr.back());
+			heap_arr.pop_back();
+		}
+		else if (method == MethodID::PUSH_FRONT) {
+			if (argc != 1) {
+				throw std::runtime_error("Invalid argument count on push_front!");
+			}
+
+			if (heap_arr.size() >= MAX_ARRAY_SIZE) {
+				throw std::runtime_error("Array size limit exceeded on push_front!");
+			}
+
+			heap_arr.push_front(std::move(stack.back()));
+			stack.pop_back();
+		}
+		else if (method == MethodID::POP_FRONT) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on pop_front!");
+			}
+
+			if (heap_arr.empty()) {
+				throw std::runtime_error("Array underflow on pop_front!");
+			}
+
+			stack[receiver_idx] = std::move(heap_arr.front());
+			heap_arr.pop_front();
+		}
+		else if (method == MethodID::INSERT) {
+			if (argc != 2) {
+				throw std::runtime_error("Invalid argument count on insert!");
+			}
+
+			if (heap_arr.size() >= MAX_ARRAY_SIZE) {
+				throw std::runtime_error("Array size limit exceeded on insert!");
+			}
+
+			const int32_t* index_ptr = std::get_if<int32_t>(&stack[receiver_idx + 1]);
+			if (!index_ptr) {
+				throw std::runtime_error("Index must be an integer on insert!");
+			}
+			int32_t idx = *index_ptr;
+			if (idx < 0 || static_cast<size_t>(idx) > heap_arr.size()) {
+				throw std::runtime_error("Array index out of bounds on insert!");
+			}
+
+			heap_arr.insert(heap_arr.begin() + idx, std::move(stack.back()));
+			stack.pop_back(); 
+			stack.pop_back(); 
+		}
+		else if (method == MethodID::ERASE) {
+			if (argc != 1) {
+				throw std::runtime_error("Invalid argument count on erase!");
+			}
+
+			if (heap_arr.empty()) {
+				throw std::runtime_error("Array underflow on erase!");
+			}
+
+			const int32_t* index_ptr = std::get_if<int32_t>(&stack.back());
+			if (!index_ptr) {
+				throw std::runtime_error("Index must be an integer on erase!");
+			}
+			int32_t idx = *index_ptr;
+			if (idx < 0 || static_cast<size_t>(idx) >= heap_arr.size()) {
+				throw std::runtime_error("Array index out of bounds on erase!");
+			}
+
+			stack[receiver_idx] = std::move(heap_arr[idx]);
+			heap_arr.erase(heap_arr.begin() + idx);
+			stack.pop_back();
+		}
+		else if (method == MethodID::CLEAR) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on clear!");
+			}
+			heap_arr.clear();
+		}
+		else if (method == MethodID::RESIZE) {
+			if (argc != 1) {
+				throw std::runtime_error("Invalid argument count on resize!");
+			}
+
+			const int32_t* size_ptr = std::get_if<int32_t>(&stack.back());
+			if (!size_ptr) {
+				throw std::runtime_error("Size must be an integer on resize!");
+			}
+			int32_t size = *size_ptr;
+			if (size < 0 || static_cast<size_t>(size) > MAX_ARRAY_SIZE) {
+				throw std::runtime_error("Size out of bounds on resize!");
+			}
+
+			heap_arr.resize(size, Value{0});
+			stack.pop_back();
+		}
+		else if (method == MethodID::SIZE) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on size!");
+			}
+			stack.back() = static_cast<int32_t>(heap_arr.size());
+		}
+		else if (method == MethodID::EMPTY) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on empty!");
+			}
+			stack.back() = static_cast<int32_t>(heap_arr.empty());
+		}
+		else if (method == MethodID::FRONT) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on front!");
+			}
+
+			if (heap_arr.empty()) {
+				throw std::runtime_error("Array underflow on front!");
+			}
+
+			stack.back() = heap_arr.front();
+		}
+		else if (method == MethodID::BACK) {
+			if (argc != 0) {
+				throw std::runtime_error("Invalid argument count on back!");
+			}
+
+			if (heap_arr.empty()) {
+				throw std::runtime_error("Array underflow on back!");
+			}
+
+			stack.back() = heap_arr.back();
+		}
+		else if (method == MethodID::FIND) {
+			if (argc != 1) {
+				throw std::runtime_error("Invalid argument count on find!");
+			}
+
+			auto it = std::find(heap_arr.begin(),heap_arr.end(),stack.back());
+			stack.pop_back();
+			int32_t find_idx = it == heap_arr.end() ? -1 : static_cast<int32_t>(it - heap_arr.begin());
+			stack.back() = find_idx;
+		}
+		else {
+			throw std::runtime_error("Unsupported method for array!");
+		}
+	}
+	else {
+		throw std::runtime_error("Cannot call method on primitive type!");
+	}
 }
 
 void Virtual_Machine::run() {
@@ -1203,6 +1398,18 @@ void Virtual_Machine::run() {
 
 			heap.emplace_back(static_cast<size_t>(size), Value{ 0 });
 			slot = ArrayRef{ heap_index };
+			break;
+		}
+		case OpCode::CALL_METHOD:
+		{
+			if (ip + 3 > bytecode.size()) {
+				throw std::runtime_error("Unexpected end of bytecode while reading operand!");
+			}
+
+			uint16_t method_id = read_uint16();
+			uint8_t argc = bytecode[ip++];
+			exec_method(method_id, argc);
+
 			break;
 		}
 		case OpCode::CALL:

@@ -23,6 +23,7 @@ enum class TokenType {
 	LBracket,RBracket,
 	LBrace,RBrace,
 	Semicolon,
+	Dot,
 	Comma,
 	Print,
 	Input,

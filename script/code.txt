@@ -1,44 +1,78 @@
-// 1. Test increment (INC) and decrement (DEC) for different types
-int_val = 10;
-print "Start int: " + int_val + "\n";
-int_val++;
-print "After INC: " + int_val + "\n";
-int_val--;
-int_val--;
-print "After two DEC: " + int_val + "\n";
+// 1. Создание пустого массива и цепочки push_back / push_front
+array arr[];
+print "Empty: " + string(arr.empty()) + ", size: " + string(arr.size()) + "\n";
 
-dbl_val = 2.5;
-dbl_val++;
-print "Double after INC: " + dbl_val + "\n";
-dbl_val--;
-print "Double after DEC: " + dbl_val + "\n";
+arr.push_back(10).push_back(20).push_back(30);
+arr.push_front(5).push_front(1);
+print "After push_back & push_front: ";
+print arr;
+print "\n";
 
-ch_val = 'A';
-ch_val++;
-print "Char after INC ('A' -> 'B'): " + ch_val + "\n";
-ch_val--;
-print "Char after DEC ('B' -> 'A'): " + ch_val + "\n";
+// 2. front, back, size, empty
+print "front: " + string(arr.front()) + ", back: " + string(arr.back()) + "\n";
+print "size: " + string(arr.size()) + ", empty: " + string(arr.empty()) + "\n";
 
-// 2. Test input with prompts in parentheses and without them
-name = input_str("Enter your name: ");
-age = input("Enter your age (try entering letters first to test the retry loop): ");
-grade = input_char("Enter your grade (single character): ");
+// 3. insert и erase (erase возвращает удалённый элемент)
+arr.insert(2, 99);
+print "After insert(2, 99): ";
+print arr;
+print "\n";
 
-print "\nHello, " + name + "! Age: " + age + ", grade: " + grade + "\n";
+removed = arr.erase(2);
+print "Erased element: " + string(removed) + ", array: ";
+print arr;
+print "\n";
 
-// Test backward compatibility (input without parentheses)
-print "Enter any number (testing legacy input syntax): ";
-legacy_num = input;
-print "You entered: " + legacy_num + "\n";
+// 4. pop_back и pop_front (возвращают удалённые элементы)
+last = arr.pop_back();
+first = arr.pop_front();
+print "Popped first=" + string(first) + ", last=" + string(last) + ", array: ";
+print arr;
+print "\n";
 
-// 3. Test dynamic prompt in a loop with arrays and increment
-array arr[3];
-i = 0;
-while (i < length(arr)) {
-    arr[i] = input("Enter array element [" + i + "]: ");
-    i++;
+// 5. find (поиск существующего и отсутствующего элемента)
+print "find(20): " + string(arr.find(20)) + "\n";
+print "find(777): " + string(arr.find(777)) + "\n";
+
+// 6. resize и clear
+arr.resize(5);
+print "After resize(5): ";
+print arr;
+print "\n";
+
+arr.clear();
+print "After clear -> size: " + string(arr.size()) + ", empty: " + string(arr.empty()) + "\n\n";
+
+// 7. Двумерный массив (передача массива в метод и вызов метода по индексу)
+array matrix[0];
+array row1[0];
+row1.push_back(1).push_back(2).push_back(3);
+
+array row2[0];
+row2.push_back(4).push_back(5);
+
+matrix.push_back(row1).push_back(row2);
+matrix[1].push_back(6);
+
+print "Matrix: ";
+print matrix;
+print "\n";
+print "Row 0 front: " + string(matrix[0].front()) + ", Row 1 size: " + string(matrix[1].size()) + "\n\n";
+
+// 8. Работа методов внутри функции (передача массива параметром и локальные массивы)
+func fill_squares(array target, n) {
+    array temp[0];
+    for (i = 1; i <= n; i++) {
+        temp.push_back(i * i);
+    }
+    for (i = 0; i < temp.size(); i++) {
+        target.push_back(temp[i]);
+    }
+    return target.size();
 }
 
-print "Final array: ";
-print arr;
+array sq[0];
+count = fill_squares(sq, 5);
+print "Squares (" + string(count) + " items): ";
+print sq;
 print "\n";

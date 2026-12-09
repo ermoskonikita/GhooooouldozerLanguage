@@ -120,6 +120,43 @@ void Assembler::PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& posit
 	}
 }
 
+void Assembler::PushUint16Arg(std::vector<uint8_t>& bytecode, size_t& i) {
+	int32_t raw_arg32;
+	try {
+		size_t index = 0;
+		raw_arg32 = std::stoi(op_vector[i], &index);
+		if (index != op_vector[i].size() || raw_arg32 > UINT16_MAX || raw_arg32 < 0) {
+			throw std::runtime_error("Assembler: Fatal error!");
+		}
+	}
+	catch (...) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
+
+	uint16_t arg = static_cast<uint16_t>(raw_arg32);
+	for (int k = 0; k < 2; k++) {
+		bytecode.push_back(static_cast<uint8_t>(arg));
+		arg >>= 8;
+	}
+}
+
+void Assembler::PushUint8Arg(std::vector<uint8_t>& bytecode, size_t& i) {
+	int32_t raw_arg32;
+	try {
+		size_t index = 0;
+		raw_arg32 = std::stoi(op_vector[i], &index);
+		if (index != op_vector[i].size() || raw_arg32 > UINT8_MAX || raw_arg32 < 0) {
+			throw std::runtime_error("Assembler: Fatal error!");
+		}
+	}
+	catch (...) {
+		throw std::runtime_error("Assembler: Fatal error!");
+	}
+
+	uint8_t arg = static_cast<uint8_t>(raw_arg32);
+	bytecode.push_back(arg);
+}
+
 Assembler::Assembler(const std::vector<std::string>& str_vec) {
 	for (const std::string& line : str_vec) {
 		size_t first_space = line.find(' ');
@@ -130,7 +167,7 @@ Assembler::Assembler(const std::vector<std::string>& str_vec) {
 
 		std::string op_str = line.substr(0, first_space);
 		std::string rest_str = line.substr(first_space + 1);
-		if (op_str == "PUSH_STR") {
+		if (op_str == "PUSH_STR" || op_str == "CALL_METHOD") {
 			op_vector.push_back(std::move(op_str));
 			size_t second_space = rest_str.find(' ');
 			if (second_space == std::string::npos) {
@@ -189,6 +226,10 @@ std::vector<uint8_t> Assembler::Compile() {
 				throw std::runtime_error("Assembler: Fatal error!");
 			}
 		}
+		else if (str == "CALL_METHOD") {
+			position += 4;
+			i += 2;
+		}
 		else if (auto it = SimpleOps.find(op_vector[i]); it != SimpleOps.end()) position++;
 		else if (!op_vector[i].empty() && op_vector[i].back() == ':') {
 			std::string c{ op_vector[i].begin(),op_vector[i].end() - 1 };
@@ -240,6 +281,20 @@ std::vector<uint8_t> Assembler::Compile() {
 
 			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_STR));
 			PushStr(bytecode, i, position);
+		}
+		else if (str == "CALL_METHOD") {
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			position += 4;
+
+			bytecode.push_back(static_cast<uint8_t>(OpCode::CALL_METHOD));
+			PushUint16Arg(bytecode, i);
+
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			PushUint8Arg(bytecode, i);
 		}
 		else if (str == "JMP") {
 			if (++i == size) {
