@@ -47,6 +47,13 @@ code_sum = 'A' + ' ';      // 97 (int)
 scaled = 3.5 * 'c';        // 346.5 (double)
 stars = '*' * 5;           // "*****" (string)
 
+// Явное приведение типов
+i_val = int(pi);           // 6 (int)
+d_val = double(x);         // double
+c_val = char(65);          // 'A' (char)
+s_val = string(42);        // "42" (string)
+b_val = bool("non-empty"); // 1 (int)
+
 // Работа со строками: конкатенация, повторение, длина и индексация
 str = "hello";
 str = str + " world" + '!';
@@ -56,13 +63,9 @@ str_len = length(str);
 first_char = str[0];       // Получение char по индексу
 repeated = "ab" * 3;       // "ababab"
 
-// Создание массива (в том числе гетерогенного), доступ по индексу и получение длины
-array arr[5];
-arr[0] = 10;
-arr[1] = 20.5;
-arr[2] = 'Z';
-arr[3] = "text";
-arr[4] = true;
+// Создание динамических массивов (в том числе гетерогенных и пустых), индексация и длина
+arr = [10, 20.5, 'Z', "text", true];
+empty_arr = [];
 
 arr[0] += 5;
 ++arr[0];
@@ -72,6 +75,28 @@ arr[0]--;
 n = length(arr);
 print arr;
 print "\n";
+
+// Методы массивов
+arr.push_back(100);        // Добавление в конец
+arr.push_front(0);         // Добавление в начало
+first = arr.front();       // Первый элемент без удаления
+last = arr.back();         // Последний элемент без удаления
+arr.insert(2, "mid");      // Вставка по индексу
+erased = arr.erase(2);     // Удаление и возврат элемента по индексу
+idx = arr.find("text");    // Поиск индекса элемента (-1, если не найден)
+popped_b = arr.pop_back(); // Удаление и возврат последнего элемента
+popped_f = arr.pop_front();// Удаление и возврат первого элемента
+sz = arr.size();           // Текущий размер массива
+is_emp = arr.empty();      // Проверка на пустоту (1 или 0)
+arr.resize(4);             // Изменение размера (новые слоты заполняются нулями)
+
+// Поверхностное копирование массивов через copy()
+arr_copy = copy(arr);      // Создаёт независимый массив в куче
+arr_copy[0] = 999;         // Не изменяет исходный arr
+copy(arr).push_back(777);  // Цепочка вызовов методов на копии
+same_num = copy(42);       // Для не-массивов возвращает значение без изменений
+
+arr_copy.clear();          // Очистка массива
 
 // Условные конструкции if / else if / else и вывод значений
 if (x > 5) {
@@ -97,7 +122,7 @@ while (i < n) {
 }
 
 // Классический цикл for
-for (j = 0; j < n; j++) {
+for (j = 0; j < arr.size(); j++) {
 	arr[j] = j;
 }
 
@@ -111,9 +136,9 @@ func add(a, b) {
 	return a + b;
 }
 
-// Объявление функции, принимающей массив по ссылке и скалярный аргумент
-func fill(array a, val) {
-	for (k = 0; k < length(a); k++) {
+// Объявление функции, принимающей массив по ссылке (изменения видны снаружи)
+func fill(a, val) {
+	for (k = 0; k < a.size(); k++) {
 		a[k] = val;
 	}
 }
@@ -122,8 +147,8 @@ func fill(array a, val) {
 res = add(x, y);
 fill(arr, 42);
 
-// Интерактивный ввод числа/булева значения (input), символа (input_char) и строки (input_str)
-user_num = input;
-user_ch = input_char;
+// Интерактивный ввод (с текстом приглашения или без него)
+user_num = input("Enter number: ");
+user_ch = input_char("Enter char: ");
 user_str = input_str;
 print user_str + ": " + user_ch + " -> " + user_num + "\n";
