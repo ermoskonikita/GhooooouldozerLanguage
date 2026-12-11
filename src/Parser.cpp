@@ -38,73 +38,47 @@ void Parser::expect(TokenType type, const std::string& error_msg) {
 	else throw std::runtime_error(error_msg);
 }
 
-VarInfo Parser::getVar(const std::string& str, SymbolType t) {
+VarInfo Parser::getVar(const std::string& str) {
 	if (in_function) {
 		if (auto it = local_symbol_table.find(str); it != local_symbol_table.end()) {
-			if (it->second.type == t) return { it->second.address,true };
-			else throw std::runtime_error("Invalid variable type!");
+			return { it->second,true };
 		}
 	}
 
 	if (auto it = symbol_table.find(str); it == symbol_table.end()) {
 		throw std::runtime_error("Undeclared variable!");
 	}
-	else if (it->second.type == t) return { it->second.address,false };
-	throw std::runtime_error("Invalid variable type!");
+	else return { it->second,false };
 }
 
-VarInfo Parser::getAnyVar(const std::string& str) {
-	if (in_function) {
-		if (auto it = local_symbol_table.find(str); it != local_symbol_table.end()) {
-			return { it->second.address,true };
-		}
-	}
-
-	if (auto it = symbol_table.find(str); it == symbol_table.end()) {
-		throw std::runtime_error("Undeclared variable!");
-	}
-	else return { it->second.address,false };
-}
-
-VarInfo Parser::declare_or_getVar(const std::string& str, SymbolType t) {
+VarInfo Parser::declare_or_getVar(const std::string& str) {
 	auto global_it = symbol_table.find(str);
 
 	if (in_function) {
-		if (t == SymbolType::Array) {
-			if (local_symbol_table.count(str)) {
-				throw std::runtime_error("Cannot redefine array!");
-			}
-			size_t addr = next_free_local_address++;
-			local_symbol_table.emplace(str, Symbol{ t,addr });
-			return { addr,true };
-		}
-
 		auto local_it = local_symbol_table.find(str);
 		if (local_it == local_symbol_table.end()) {
-			if (global_it != symbol_table.end() && global_it->second.type == t) {
-				return { global_it->second.address,false };
-			}
-			else if (global_it != symbol_table.end() && global_it->second.type != t) {
-				throw std::runtime_error("Invalid variable type!");
+			if (global_it != symbol_table.end()) {
+				return { global_it->second,false };
 			}
 			else {
 				size_t addr = next_free_local_address++;
-				local_symbol_table.emplace(str, Symbol{ t,addr });
+				local_symbol_table.emplace(str, addr);
 				return { addr,true };
 			}
 		}
-		else if (t == SymbolType::Scalar && local_it->second.type == t) return { local_it->second.address,true };
-		throw std::runtime_error("Invalid variable type!");
+		else {
+			return { local_it->second, true };
+		}
 	}
 
 	if (global_it == symbol_table.end()) {
 		size_t addr = next_free_address++;
-		symbol_table.emplace(str, Symbol{t,addr});
+		symbol_table.emplace(str, addr);
 		return { addr,false };
 	}
-	else if (t == SymbolType::Scalar && global_it->second.type == t) return { global_it->second.address,false };
-	else if (t == SymbolType::Array && global_it->second.type == t) throw std::runtime_error("Cannot redefine array!");
-	throw std::runtime_error("Invalid variable type!");
+	else {
+		return { global_it->second,false };
+	}
 }
 
 void Parser::emitLoad(const VarInfo& var) {
@@ -129,12 +103,6 @@ void Parser::emitStoreIndex(const VarInfo& var) {
 	target_bytecode->push_back("PUSH " + std::to_string(var.address));
 	if (var.is_local) target_bytecode->push_back("STORE_LOCAL_INDEX");
 	else target_bytecode->push_back("STORE_INDEX");
-}
-
-void Parser::emitAlloc(const VarInfo& var) {
-	target_bytecode->push_back("PUSH " + std::to_string(var.address));
-	if (var.is_local) target_bytecode->push_back("ALLOC_LOCAL");
-	else target_bytecode->push_back("ALLOC");
 }
 
 void Parser::parseFactor() {
@@ -193,19 +161,16 @@ void Parser::parseFactor() {
 	else if (cur == TokenType::Length) {
 		advance();
 		expect(TokenType::LParen, "Expected (!");
-
-		if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() 
-			&& token_vec[pos + 1].type == TokenType::RParen) {
-			VarInfo val = getAnyVar(current().text);
-			emitLoad(val);
-			advance();
-		}
-		else {
-			parseAssign();
-		}
-
+		parseAssign();
 		expect(TokenType::RParen, "Expected )!");
 		target_bytecode->push_back("LEN");
+	}
+	else if (cur == TokenType::Copy) {
+		advance();
+		expect(TokenType::LParen, "Expected (!");
+		parseAssign();
+		expect(TokenType::RParen, "Expected )!");
+		target_bytecode->push_back("COPY");
 	}
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
 
@@ -233,7 +198,7 @@ void Parser::parseFactor() {
 
 				expect(TokenType::RBracket, "Expected ]!");
 
-				VarInfo var = getAnyVar(id_name);
+				VarInfo var = getVar(id_name);
 				emitLoadIndex(var);
 
 				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
@@ -282,22 +247,11 @@ void Parser::parseFactor() {
 			if (it == func_table.end()) {
 				throw std::runtime_error("Undeclared function!");
 			}
-
 			advance();
 
-			const auto& func_params = it->second.param_types;
-			size_t params_size = func_params.size();
+			size_t params_size = it->second.params_counter;
 			for (size_t i = 0;i < params_size;i++) {
-				if (func_params[i] == SymbolType::Array) {
-					const std::string& arr_name = current().text;
-					expect(TokenType::Identifier, "Expected array name!");
-					VarInfo arr = getVar(arr_name, SymbolType::Array);
-					emitLoad(arr);
-				}
-				else {
-					parseAssign();
-				}
-
+				parseAssign();
 				if (i + 1 < params_size) expect(TokenType::Comma, "Expected comma!");
 			}
 
@@ -310,7 +264,7 @@ void Parser::parseFactor() {
 			parseAssign();
 			expect(TokenType::RBracket, "Expected ]!");
 
-			VarInfo var = getAnyVar(id_name);
+			VarInfo var = getVar(id_name);
 
 			TokenType cur_inc_dec = current().type;
 			if (cur_inc_dec == TokenType::PlusPlus || cur_inc_dec == TokenType::MinusMinus) {
@@ -342,14 +296,29 @@ void Parser::parseFactor() {
 		
 			emitStore(var);
 		}
-		else if(cur_in_id == TokenType::Dot) {
-			VarInfo var = getAnyVar(id_name);
-			emitLoad(var);
-		}
 		else {
 			VarInfo var = getVar(id_name);
 			emitLoad(var);
 		}
+	}
+	else if (cur == TokenType::LBracket) {
+		advance();
+
+		size_t array_size = 0;
+		while (pos < token_vec.size() && current().type != TokenType::RBracket) {
+			parseAssign();
+			array_size++;
+
+			if (current().type != TokenType::RBracket) {
+				expect(TokenType::Comma, "Expected comma!");
+				if (current().type == TokenType::RBracket) {
+					throw std::runtime_error("Expected expression or identifier!");
+				}
+			}
+		}
+		expect(TokenType::RBracket, "Expected ]!");
+
+		target_bytecode->push_back("BUILD_ARRAY " + std::to_string(array_size));
 	}
 	else if (cur == TokenType::LParen) {
 		advance();
@@ -365,16 +334,7 @@ void Parser::parseFactor() {
 		expect(TokenType::LParen, "Expected (!");
 		uint8_t params_counter = 0;
 		while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
-			if (current().type == TokenType::Identifier &&  pos + 1 < token_vec.size() &&
-				(token_vec[pos + 1].type == TokenType::Comma ||
-				token_vec[pos + 1].type == TokenType::RParen)) {
-				VarInfo var = getAnyVar(current().text);
-				emitLoad(var);
-				advance();
-			}
-			else {
-				parseAssign();
-			}
+			parseAssign();
 			
 			if (params_counter < UINT8_MAX) {
 				params_counter++;
@@ -601,7 +561,7 @@ void Parser::parseAssign() {
 
 			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
 			
-			VarInfo var = getAnyVar(id_name);
+			VarInfo var = getVar(id_name);
 			emitStoreIndex(var);
 		}
 		else if (cur == TokenType::PlusAssign ||
@@ -620,7 +580,7 @@ void Parser::parseAssign() {
 			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
 			target_bytecode->push_back("DUP");
 
-			VarInfo var = getAnyVar(id_name);
+			VarInfo var = getVar(id_name);
 			emitLoadIndex(var);
 
 			parseAssign();
@@ -645,17 +605,7 @@ void Parser::parseStatement() {
 
 	if (cur == TokenType::Print) {
 		advance();
-
-		if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() &&
-			token_vec[pos + 1].type == TokenType::Semicolon) {
-			VarInfo val = getAnyVar(current().text);
-			emitLoad(val);
-			advance();
-		}
-		else {
-			parseAssign();
-		}
-
+		parseAssign();
 		expect(TokenType::Semicolon, "Expected semicolon!");
 		target_bytecode->push_back("PRINT");
 	}
@@ -826,24 +776,6 @@ void Parser::parseStatement() {
 		target_bytecode->push_back("JMP " + loop_stack.back().continue_label);
 		expect(TokenType::Semicolon, "Expected semicolon!");
 	}
-	else if (cur == TokenType::Array) {
-
-		advance();
-		const std::string& id_name = current().text;
-		expect(TokenType::Identifier, "Expected array name!");
-		expect(TokenType::LBracket, "Expected [!");
-		if (current().type != TokenType::RBracket) {
-			parseAssign();
-		}
-		else {
-			target_bytecode->push_back("PUSH 0");
-		}
-		expect(TokenType::RBracket, "Expected ]!");
-		expect(TokenType::Semicolon, "Expected semicolon!");
-
-		VarInfo var = declare_or_getVar(id_name, SymbolType::Array);
-		emitAlloc(var);
-	}
 	else {
 		parseAssign();
 		expect(TokenType::Semicolon, "Expected semicolon!");
@@ -868,29 +800,25 @@ void Parser::collectFunctions() {
 			if (func_table.count(func_name)) throw std::runtime_error("Redefine function!");
 			expect(TokenType::LParen, "Expected (!");
 
-			std::vector<SymbolType> param_types;
+			size_t params_counter = 0;
 			TokenType cur = current().type;
-			while (cur == TokenType::Identifier || cur == TokenType::Array) {
-				if (cur == TokenType::Identifier) param_types.push_back(SymbolType::Scalar);
-				else {
-					param_types.push_back(SymbolType::Array);
-					advance();
-				}
-
+			while (cur == TokenType::Identifier) {
 				if (param_names.count(current().text)) throw std::runtime_error("Redefine function parameter!");
 				param_names.insert(current().text);
 
-				expect(TokenType::Identifier, "Expected variable name!");
+				advance();
+				params_counter++;
+
 				if (current().type == TokenType::RParen) break;
 				expect(TokenType::Comma, "Expected comma!");
-				cur = current().type;
-				if (cur != TokenType::Identifier && cur != TokenType::Array) {
-					throw std::runtime_error("Expected identifier or )!");
+				if (current().type != TokenType::Identifier) {
+					throw std::runtime_error("Expected parameter name!");
 				}
+				cur = current().type;
 			}
 			expect(TokenType::RParen, "Expected )!");
 
-			func_table.emplace(func_name, FuncInfo{ std::move(param_types)});
+			func_table.emplace(func_name, FuncInfo{ params_counter });
 			param_names.clear();
 		}
 		advance();
@@ -910,18 +838,12 @@ void Parser::parseFunctionDecl() {
 	target_bytecode->push_back(func_name + ':');
 
 	expect(TokenType::LParen, "Expected (!");
-
-	const auto& param_types = func_table.at(func_name).param_types;
-	size_t params_size = param_types.size();
+	size_t params_size = func_table.at(func_name).params_counter;
 	for (size_t i = 0; i < params_size; i++) {
-		if (param_types[i] == SymbolType::Array) advance();
-
-		local_symbol_table.emplace(current().text, Symbol{ param_types[i], next_free_local_address++ });
+		local_symbol_table.emplace(current().text, next_free_local_address++);
 		advance();
-
-		if (i + 1 < param_types.size()) advance(); 
+		if (i + 1 < params_size) advance();
 	}
-
 	expect(TokenType::RParen, "Expected )!");
 
 	size_t counter_index = target_bytecode->size();

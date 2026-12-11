@@ -14,13 +14,11 @@ static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
 		{ "GE", OpCode::GE },{ "EQ", OpCode::EQ },{ "NE", OpCode::NE },
 		{ "AND", OpCode::AND },{ "OR", OpCode::OR },{ "NOT", OpCode::NOT },
 		{ "PRINT", OpCode::PRINT },{ "INPUT", OpCode::INPUT },{ "INPUT_CHAR", OpCode::INPUT_CHAR },{ "INPUT_STR", OpCode::INPUT_STR },
-		{ "LEN", OpCode::LEN },{ "RET", OpCode::RET },{ "ENTER", OpCode::ENTER },
+		{ "LEN", OpCode::LEN },{ "COPY", OpCode::COPY },{ "RET", OpCode::RET },{ "ENTER", OpCode::ENTER },
 		{ "LOAD", OpCode::LOAD },{ "STORE", OpCode::STORE },
 		{ "LOAD_INDEX", OpCode::LOAD_INDEX },{ "STORE_INDEX", OpCode::STORE_INDEX },
-		{ "ALLOC", OpCode::ALLOC },
 		{ "LOAD_LOCAL", OpCode::LOAD_LOCAL },{ "STORE_LOCAL", OpCode::STORE_LOCAL },
 		{ "LOAD_LOCAL_INDEX", OpCode::LOAD_LOCAL_INDEX },{ "STORE_LOCAL_INDEX", OpCode::STORE_LOCAL_INDEX },
-		{ "ALLOC_LOCAL", OpCode::ALLOC_LOCAL },
 		{ "TO_INT", OpCode::TO_INT },{ "TO_DOUBLE", OpCode::TO_DOUBLE },{ "TO_CHAR", OpCode::TO_CHAR },
 		{ "TO_STR", OpCode::TO_STR },{ "TO_BOOL", OpCode::TO_BOOL },
 		{ "SWAP", OpCode::SWAP },{ "SWAP3", OpCode::SWAP3 },{ "HALT", OpCode::HALT }
@@ -194,7 +192,7 @@ std::vector<uint8_t> Assembler::Compile() {
 
 	for (size_t i = 0; i < size; i++) {
 		const std::string& str = op_vector[i];
-		if (str == "PUSH" || str == "JMP" || str == "JZ" || str == "JNZ" || str == "CALL" ) {
+		if (str == "PUSH" || str == "BUILD_ARRAY" || str == "JMP" || str == "JZ" || str == "JNZ" || str == "CALL") {
 			position += 5;
 			i++;
 		}
@@ -281,6 +279,14 @@ std::vector<uint8_t> Assembler::Compile() {
 
 			bytecode.push_back(static_cast<uint8_t>(OpCode::PUSH_STR));
 			PushStr(bytecode, i, position);
+		}
+		else if (str == "BUILD_ARRAY") {
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+			bytecode.push_back(static_cast<uint8_t>(OpCode::BUILD_ARRAY));
+			PushArg(bytecode, i);
+			position += 5;
 		}
 		else if (str == "CALL_METHOD") {
 			if (++i == size) {

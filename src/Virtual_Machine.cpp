@@ -1266,6 +1266,29 @@ void Virtual_Machine::run() {
 			stack.push_back(static_cast<int32_t>(size));
 			break;
 		}
+		case OpCode::COPY:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Stack underflow on COPY!");
+			}
+
+			if (const ArrayRef* arr = std::get_if<ArrayRef>(&stack.back())) {
+				if (heap.size() >= static_cast<size_t>(INT32_MAX)) {
+					throw std::runtime_error("Heap overflow on COPY!");
+				}
+				if (arr->arr_ptr >= heap.size()) {
+					throw std::runtime_error("Invalid array pointer on COPY!");
+				}
+				if (heap[arr->arr_ptr].size() > MAX_ARRAY_SIZE) {
+					throw std::runtime_error("Invalid array size on COPY!");
+				}
+				heap.push_back(heap[arr->arr_ptr]);
+				stack.pop_back();
+				stack.emplace_back(ArrayRef{ heap.size() - 1 });
+			}
+
+			break;
+		}
 		case OpCode::LOAD:
 		case OpCode::LOAD_LOCAL:
 		{
@@ -1376,28 +1399,33 @@ void Virtual_Machine::run() {
 
 			break;
 		}
-		case OpCode::ALLOC:
-		case OpCode::ALLOC_LOCAL:
+		case OpCode::BUILD_ARRAY:
 		{
-			if (stack.size() < 2) {
-				throw std::runtime_error("Stack underflow on ALLOC!");
+			if (ip + 4 > bytecode.size()) {
+				throw std::runtime_error("Unexpected end of bytecode while reading operand!");
 			}
 
-			int32_t adr = pop_int("Invalid variable type on ALLOC!");
-			Value& slot = get_var_slot(adr, code == OpCode::ALLOC_LOCAL);
+			int32_t size = read_int32();
+			if (size < 0 || static_cast<size_t>(size) > MAX_ARRAY_SIZE) {
+				throw std::runtime_error("Invalid array size on BUILD_ARR!");
+			}
 
-			int32_t size = pop_int("Invalid variable type on ALLOC!");
-			if (size < 0 || size > 10'000'000) {
-				throw std::runtime_error("Invalid array size on ALLOC!");
+			size_t stack_size = stack.size();
+			if (stack_size < static_cast<size_t>(size)) {
+				throw std::runtime_error("Stack underflow on BUILD_ARR!");
 			}
 
 			size_t heap_index = heap.size();
 			if (heap_index > INT32_MAX) {
-				throw std::runtime_error("Heap overflow on ALLOC!");
+				throw std::runtime_error("Heap overflow on BUILD_ARR!");
+			}
+			heap.emplace_back();
+			for (size_t i = 0; i < static_cast<size_t>(size); i++) {
+				heap.back().push_front(std::move(stack.back()));
+				stack.pop_back();
 			}
 
-			heap.emplace_back(static_cast<size_t>(size), Value{ 0 });
-			slot = ArrayRef{ heap_index };
+			stack.emplace_back(ArrayRef{ heap_index });
 			break;
 		}
 		case OpCode::CALL_METHOD:

@@ -1,78 +1,94 @@
-// 1. Создание пустого массива и цепочки push_back / push_front
-array arr[];
-print "Empty: " + string(arr.empty()) + ", size: " + string(arr.size()) + "\n";
-
-arr.push_back(10).push_back(20).push_back(30);
-arr.push_front(5).push_front(1);
-print "After push_back & push_front: ";
-print arr;
+// 1. Пустой массив и базовые методы
+empty_arr = [];
+print "1. Empty: ";
+print empty_arr;
+print " | empty=";
+print empty_arr.empty();
+print " | len=";
+print length(empty_arr);
 print "\n";
 
-// 2. front, back, size, empty
-print "front: " + string(arr.front()) + ", back: " + string(arr.back()) + "\n";
-print "size: " + string(arr.size()) + ", empty: " + string(arr.empty()) + "\n";
-
-// 3. insert и erase (erase возвращает удалённый элемент)
-arr.insert(2, 99);
-print "After insert(2, 99): ";
-print arr;
+empty_arr.push_back(10);
+empty_arr.push_front(5);
+print "   After push: ";
+print empty_arr;
 print "\n";
 
-removed = arr.erase(2);
-print "Erased element: " + string(removed) + ", array: ";
-print arr;
+// 2. Инициализация списком (литералы + выражения) и вызов метода прямо на литерале
+x = 3;
+nums = [10, 20 + 5, x * 10, 40];
+print "2. Nums: ";
+print nums;
+print " | literal size=";
+print [100, 200, 300].size();
 print "\n";
 
-// 4. pop_back и pop_front (возвращают удалённые элементы)
-last = arr.pop_back();
-first = arr.pop_front();
-print "Popped first=" + string(first) + ", last=" + string(last) + ", array: ";
-print arr;
+// 3. Присваивание по ссылке (arr2 = arr1)
+alias = nums;
+alias[1] = 999;
+alias.push_back(50);
+print "3. Shared ref -> nums: ";
+print nums;
+print " | alias: ";
+print alias;
 print "\n";
 
-// 5. find (поиск существующего и отсутствующего элемента)
-print "find(20): " + string(arr.find(20)) + "\n";
-print "find(777): " + string(arr.find(777)) + "\n";
-
-// 6. resize и clear
-arr.resize(5);
-print "After resize(5): ";
-print arr;
-print "\n";
-
-arr.clear();
-print "After clear -> size: " + string(arr.size()) + ", empty: " + string(arr.empty()) + "\n\n";
-
-// 7. Двумерный массив (передача массива в метод и вызов метода по индексу)
-array matrix[0];
-array row1[0];
-row1.push_back(1).push_back(2).push_back(3);
-
-array row2[0];
-row2.push_back(4).push_back(5);
-
-matrix.push_back(row1).push_back(row2);
-matrix[1].push_back(6);
-
-print "Matrix: ";
+// 4. Вложенные массивы (матрица)
+// Примечание: двойная индексация matrix[1][0] пока не поддерживается парсером,
+// поэтому строку матрицы получаем через промежуточную переменную или .back()/.front()
+matrix = [[1, 2], [3, 4], [5, 6]];
+row = matrix[1];
+row[0] = 333;
+print "4. Matrix: ";
 print matrix;
+print " | elem=";
+print row[0];
 print "\n";
-print "Row 0 front: " + string(matrix[0].front()) + ", Row 1 size: " + string(matrix[1].size()) + "\n\n";
 
-// 8. Работа методов внутри функции (передача массива параметром и локальные массивы)
-func fill_squares(array target, n) {
-    array temp[0];
-    for (i = 1; i <= n; i++) {
-        temp.push_back(i * i);
+// 5. Передача и возврат массивов в функциях + локальные массивы
+func build_range(n) {
+    res = [];
+    for (i = 0; i < n; i++) {
+        res.push_back(i * i);
     }
-    for (i = 0; i < temp.size(); i++) {
-        target.push_back(temp[i]);
-    }
-    return target.size();
+    return res;
 }
 
-array sq[0];
-count = fill_squares(sq, 5);
-print "Squares (" + string(count) + " items): ";
-print sq;
+func append_tag(arr, tag) {
+    arr.push_back(tag);
+    return arr.size();
+}
+
+squares = build_range(5);
+sz = append_tag(squares, "end");
+print "5. Funcs: ";
+print squares;
+print " | size=";
+print sz;
+print "\n";
+
+// 6. Остальные методы (insert, erase, find, pop, resize, clear)
+squares.insert(1, 777);
+erased = squares.erase(2);
+idx = squares.find(9);
+first = squares.pop_front();
+last = squares.pop_back();
+print "6. Methods: ";
+print squares;
+print " | erased=";
+print erased;
+print " | find(9)=";
+print idx;
+print " | popped=";
+print first;
+print ",";
+print last;
+print "\n";
+
+squares.resize(2);
+print "   After resize(2): ";
+print squares;
+squares.clear();
+print " | after clear: ";
+print squares;
 print "\n";

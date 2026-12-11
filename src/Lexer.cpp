@@ -13,6 +13,7 @@ static const std::unordered_map<std::string_view, TokenType> keywords = {
 	{ "string", TokenType::StringCast },
 	{ "bool", TokenType::BoolCast },
 	{ "length", TokenType::Length },
+	{ "copy", TokenType::Copy },
 	{ "func", TokenType::Func },
 	{ "return", TokenType::Return },
 	{ "if", TokenType::If },
@@ -21,7 +22,6 @@ static const std::unordered_map<std::string_view, TokenType> keywords = {
 	{ "for", TokenType::For },
 	{ "break", TokenType::Break },
 	{ "continue", TokenType::Continue },
-	{ "array", TokenType::Array },
 	{ "true", TokenType::True },
 	{ "false", TokenType::False }
 };

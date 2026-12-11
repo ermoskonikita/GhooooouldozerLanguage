@@ -4,23 +4,13 @@
 #include <string>
 #include <unordered_map>
 
-enum class SymbolType {
-	Scalar,
-	Array
-};
-
-struct Symbol {
-	SymbolType type;
-	size_t address;
-};
-
 struct VarInfo {
 	size_t address;
 	bool is_local;
 };
 
 struct FuncInfo {
-	std::vector<SymbolType> param_types;
+	size_t params_counter;
 };
 
 struct LoopContext{
@@ -42,23 +32,21 @@ private:
 	std::vector<std::string> final_bytecode;
 	std::vector<std::string>* target_bytecode;
 
-	std::unordered_map<std::string, Symbol> symbol_table;
-	std::unordered_map<std::string, Symbol> local_symbol_table;
+	std::unordered_map<std::string, size_t> symbol_table;
+	std::unordered_map<std::string, size_t> local_symbol_table;
 	std::unordered_map<std::string, FuncInfo> func_table;
 
 	size_t next_free_address = 0;
 	size_t next_free_local_address = 0;
 	bool in_function = false;
 
-	VarInfo getVar(const std::string& str, SymbolType t = SymbolType::Scalar);
-	VarInfo getAnyVar(const std::string& str);
-	VarInfo declare_or_getVar(const std::string& str, SymbolType t = SymbolType::Scalar);
+	VarInfo getVar(const std::string& str);
+	VarInfo declare_or_getVar(const std::string& str);
 
 	void emitLoad(const VarInfo& var);
 	void emitStore(const VarInfo& var);
 	void emitLoadIndex(const VarInfo& var);
 	void emitStoreIndex(const VarInfo& var);
-	void emitAlloc(const VarInfo& var);
 
 	size_t label_counter = 0;
 	size_t if_counter = 0;
