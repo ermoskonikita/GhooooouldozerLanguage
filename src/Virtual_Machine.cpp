@@ -96,21 +96,21 @@ Value Virtual_Machine::input_num(const Value& prnt_val) {
 			continue;
 		}
 
-	
+
 		while (!str.empty() && std::isspace(static_cast<unsigned char>(str.back()))) str.pop_back();
 		size_t s = str.size();
 		size_t start_i = 0;
 		while (start_i < s && std::isspace(static_cast<unsigned char>(str[start_i]))) start_i++;
 
 		if (str.substr(start_i, s - start_i) == "true") {
-			return int32_t{1};
+			return int32_t{ 1 };
 		}
 		else if (str.substr(start_i, s - start_i) == "false") {
-			return int32_t{0};
+			return int32_t{ 0 };
 		}
 
 		size_t i = start_i;
-		if (i < s && 
+		if (i < s &&
 			(str[i] == '+' || str[i] == '-')) {
 			i++;
 		}
@@ -140,7 +140,7 @@ Value Virtual_Machine::input_num(const Value& prnt_val) {
 
 		if (!is_double) {
 			try {
-				val = static_cast<int32_t>(std::stoi(str.substr(start_i,end_i - start_i)));
+				val = static_cast<int32_t>(std::stoi(str.substr(start_i, end_i - start_i)));
 			}
 			catch (...) {
 				std::cout << "Error input! Try again!\n";
@@ -158,7 +158,7 @@ Value Virtual_Machine::input_num(const Value& prnt_val) {
 		}
 		break;
 
-	} while(true);
+	} while (true);
 
 	return val;
 }
@@ -206,11 +206,11 @@ Value& Virtual_Machine::get_var_slot(int32_t adr, bool is_local) {
 }
 
 bool Virtual_Machine::is_truthy(const Value& val) const {
-	
+
 	return std::visit([&](auto&& v) -> bool {
 		using V = std::decay_t<decltype(v)>;
 
-		if constexpr(std::is_same_v<V, int32_t>) {
+		if constexpr (std::is_same_v<V, int32_t>) {
 			return v != 0;
 		}
 		else if constexpr (std::is_same_v<V, double>) {
@@ -338,8 +338,8 @@ void Virtual_Machine::exec_method(uint16_t method_id, uint8_t argc) {
 			}
 
 			heap_arr.insert(heap_arr.begin() + idx, std::move(stack.back()));
-			stack.pop_back(); 
-			stack.pop_back(); 
+			stack.pop_back();
+			stack.pop_back();
 		}
 		else if (method == MethodID::ERASE) {
 			if (argc != 1) {
@@ -383,7 +383,7 @@ void Virtual_Machine::exec_method(uint16_t method_id, uint8_t argc) {
 				throw std::runtime_error("Size out of bounds on resize!");
 			}
 
-			heap_arr.resize(size, Value{0});
+			heap_arr.resize(size, Value{ 0 });
 			stack.pop_back();
 		}
 		else if (method == MethodID::SIZE) {
@@ -425,7 +425,7 @@ void Virtual_Machine::exec_method(uint16_t method_id, uint8_t argc) {
 				throw std::runtime_error("Invalid argument count on find!");
 			}
 
-			auto it = std::find(heap_arr.begin(),heap_arr.end(),stack.back());
+			auto it = std::find(heap_arr.begin(), heap_arr.end(), stack.back());
 			stack.pop_back();
 			int32_t find_idx = it == heap_arr.end() ? -1 : static_cast<int32_t>(it - heap_arr.begin());
 			stack.back() = find_idx;
@@ -450,7 +450,7 @@ void Virtual_Machine::run() {
 			}
 
 			int32_t arg = read_int32();
-			stack.push_back(arg);
+			stack.emplace_back(arg);
 			break;
 		}
 		case OpCode::PUSH_DOUBLE:
@@ -460,7 +460,7 @@ void Virtual_Machine::run() {
 			}
 
 			double arg = read_double();
-			stack.push_back(arg);
+			stack.emplace_back(arg);
 			break;
 		}
 		case OpCode::PUSH_CHAR:
@@ -470,7 +470,7 @@ void Virtual_Machine::run() {
 			}
 
 			char arg = read_char();
-			stack.push_back(arg);
+			stack.emplace_back(arg);
 			break;
 		}
 		case OpCode::PUSH_STR:
@@ -489,7 +489,7 @@ void Virtual_Machine::run() {
 
 			std::string str(reinterpret_cast<const char*>(bytecode.data() + ip), static_cast<size_t>(len));
 			ip += static_cast<size_t>(len);
-			stack.push_back(std::move(str));
+			stack.emplace_back(std::move(str));
 			break;
 		}
 		case OpCode::POP:
@@ -505,6 +505,14 @@ void Virtual_Machine::run() {
 			}
 
 			stack.push_back(stack.back());
+			break;
+		case OpCode::DUP2:
+			if (stack.size() < 2) {
+				throw std::runtime_error("Stack underflow!");
+			}
+
+			stack.push_back(stack[stack.size() - 2]);
+			stack.push_back(stack[stack.size() - 2]);
 			break;
 		case OpCode::ADD:
 		{
@@ -530,7 +538,7 @@ void Virtual_Machine::run() {
 					stack.emplace_back(to_arith(l) + to_arith(r));
 				}
 				else if constexpr (
-					(std::is_same_v<L, int32_t> && std::is_same_v<R, char>) || 
+					(std::is_same_v<L, int32_t> && std::is_same_v<R, char>) ||
 					(std::is_same_v<L, char> && std::is_same_v<R, int32_t>)
 					) {
 					int64_t sum = static_cast<int64_t>(to_arith(l)) + to_arith(r);
@@ -566,7 +574,7 @@ void Virtual_Machine::run() {
 					stack.emplace_back(std::move(l));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, std::string>) {
-					r.insert(0,1,l);
+					r.insert(0, 1, l);
 					stack.emplace_back(std::move(r));
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, std::string>) {
@@ -601,10 +609,10 @@ void Virtual_Machine::run() {
 					if (sub > INT32_MAX || sub < INT32_MIN) {
 						throw std::runtime_error("Overflow on SUB!");
 					}
-					stack.push_back(static_cast<int32_t>(sub));
+					stack.emplace_back(static_cast<int32_t>(sub));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, char>) {
-					stack.push_back(to_arith(l) - to_arith(r));
+					stack.emplace_back(to_arith(l) - to_arith(r));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, int32_t>)
 				{
@@ -612,14 +620,14 @@ void Virtual_Machine::run() {
 					if (sub > 255 || sub < 0) {
 						throw std::runtime_error("Overflow on SUB!");
 					}
-					stack.push_back(static_cast<char>(sub));
+					stack.emplace_back(static_cast<char>(sub));
 				}
 				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
 					double res = static_cast<double>(to_arith(l)) - to_arith(r);
 					if (!std::isfinite(res)) {
 						throw std::runtime_error("Floating-point overflow on SUB!");
 					}
-					stack.push_back(res);
+					stack.emplace_back(res);
 				}
 				else {
 					throw std::runtime_error("Invalid operand types on SUB!");
@@ -646,7 +654,7 @@ void Virtual_Machine::run() {
 					if (mul > INT32_MAX || mul < INT32_MIN) {
 						throw std::runtime_error("Overflow on MUL!");
 					}
-					stack.push_back(static_cast<int32_t>(mul));
+					stack.emplace_back(static_cast<int32_t>(mul));
 				}
 				else if constexpr (std::is_same_v<L, char> && std::is_same_v<R, int32_t>) {
 					if (r > 10'000'000) {
@@ -655,23 +663,23 @@ void Virtual_Machine::run() {
 					if (r < 0) {
 						throw std::runtime_error("Invalid operand on MUL!");
 					}
-					stack.push_back(std::string(r, l));
+					stack.emplace_back(std::string(r, l));
 				}
-				else if constexpr ( std::is_same_v<L, int32_t> && std::is_same_v<R, char>) {
+				else if constexpr (std::is_same_v<L, int32_t> && std::is_same_v<R, char>) {
 					if (l > 10'000'000) {
 						throw std::runtime_error("Resulting string is too large on MUL!");
 					}
 					if (l < 0) {
 						throw std::runtime_error("Invalid operand on MUL!");
 					}
-					stack.push_back(std::string(l,r));
+					stack.emplace_back(std::string(l, r));
 				}
 				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
 					double res = static_cast<double>(to_arith(l)) * to_arith(r);
 					if (!std::isfinite(res)) {
 						throw std::runtime_error("Floating-point overflow on MUL!");
 					}
-					stack.push_back(res);
+					stack.emplace_back(res);
 				}
 				else if constexpr (std::is_same_v<L, int32_t> && std::is_same_v<R, std::string>) {
 					if (l < 0 || l > 10000 || static_cast<uint64_t>(l) * r.size() > 10'000'000) {
@@ -679,14 +687,14 @@ void Virtual_Machine::run() {
 					}
 
 					if (l == 0) {
-						stack.push_back(std::string(""));
+						stack.emplace_back(std::string(""));
 						return;
 					}
-					r.reserve(static_cast<size_t>(l)* r.size());
+					r.reserve(static_cast<size_t>(l) * r.size());
 
 					std::string str = r;
 					for (int32_t i = 1; i < l; i++) r += str;
-					stack.push_back(std::move(r));
+					stack.emplace_back(std::move(r));
 				}
 				else if constexpr (std::is_same_v<L, std::string> && std::is_same_v<R, int32_t>) {
 					if (r < 0 || r > 10000 || static_cast<uint64_t>(r) * l.size() > 10'000'000) {
@@ -694,14 +702,14 @@ void Virtual_Machine::run() {
 					}
 
 					if (r == 0) {
-						stack.push_back(std::string(""));
+						stack.emplace_back(std::string(""));
 						return;
 					}
 					l.reserve(static_cast<size_t>(r) * l.size());
 
 					std::string str = l;
 					for (int32_t i = 1; i < r; i++) l += str;
-					stack.push_back(std::move(l));
+					stack.emplace_back(std::move(l));
 				}
 				else {
 					throw std::runtime_error("Invalid operand types on MUL!");
@@ -715,7 +723,7 @@ void Virtual_Machine::run() {
 			if (stack.size() < 2) {
 				throw std::runtime_error("Stack underflow on DIV!");
 			}
-			
+
 			Value right, left;
 			pop_two(right, left);
 
@@ -731,7 +739,7 @@ void Virtual_Machine::run() {
 						throw std::runtime_error("Overflow on DIV!");
 					}
 
-					stack.push_back(l / r);
+					stack.emplace_back(l / r);
 				}
 				else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
 					if (to_arith(r) == 0) {
@@ -742,7 +750,7 @@ void Virtual_Machine::run() {
 					if (!std::isfinite(res)) {
 						throw std::runtime_error("Floating-point overflow on DIV!");
 					}
-					stack.push_back(res);
+					stack.emplace_back(res);
 				}
 				else {
 					throw std::runtime_error("Invalid operand types on DIV!");
@@ -768,7 +776,7 @@ void Virtual_Machine::run() {
 				throw std::runtime_error("Overflow on MOD!");
 			}
 
-			stack.push_back(left % right);
+			stack.emplace_back(left % right);
 			break;
 		}
 		case OpCode::NEG:
@@ -838,7 +846,7 @@ void Virtual_Machine::run() {
 			right = pop_int("Invalid operand types on BAND!");
 			left = pop_int("Invalid operand types on BAND!");
 
-			stack.push_back(left & right);
+			stack.emplace_back(left & right);
 			break;
 		}
 		case OpCode::BOR:
@@ -851,7 +859,7 @@ void Virtual_Machine::run() {
 			right = pop_int("Invalid operand types on BOR!");
 			left = pop_int("Invalid operand types on BOR!");
 
-			stack.push_back(left | right);
+			stack.emplace_back(left | right);
 			break;
 		}
 		case OpCode::BXOR:
@@ -864,7 +872,7 @@ void Virtual_Machine::run() {
 			right = pop_int("Invalid operand types on BXOR!");
 			left = pop_int("Invalid operand types on BXOR!");
 
-			stack.push_back(left ^ right);
+			stack.emplace_back(left ^ right);
 			break;
 		}
 		case OpCode::BNOT:
@@ -896,7 +904,7 @@ void Virtual_Machine::run() {
 				throw std::runtime_error("Shift count out of bounds on SHL!");
 			}
 
-			stack.push_back(static_cast<int32_t>(static_cast<uint32_t>(left) << right));
+			stack.emplace_back(static_cast<int32_t>(static_cast<uint32_t>(left) << right));
 			break;
 		}
 		case OpCode::SHR:
@@ -913,7 +921,7 @@ void Virtual_Machine::run() {
 				throw std::runtime_error("Shift count out of bounds on SHR!");
 			}
 
-			stack.push_back(left >> right);
+			stack.emplace_back(left >> right);
 			break;
 		}
 		case OpCode::LT:
@@ -939,7 +947,7 @@ void Virtual_Machine::run() {
 					else if (code == OpCode::LE) res = to_arith(l) <= to_arith(r);
 					else if (code == OpCode::GT) res = to_arith(l) > to_arith(r);
 					else if (code == OpCode::GE) res = to_arith(l) >= to_arith(r);
-					stack.push_back(static_cast<int32_t>(res));
+					stack.emplace_back(static_cast<int32_t>(res));
 				}
 				else {
 					throw std::runtime_error("Invalid operand types on comparison!");
@@ -974,7 +982,7 @@ void Virtual_Machine::run() {
 				}, left, right);
 
 			if (code == OpCode::NE) res = !res;
-			stack.push_back(static_cast<int32_t>(res));
+			stack.emplace_back(static_cast<int32_t>(res));
 			break;
 		}
 		case OpCode::AND:
@@ -993,7 +1001,7 @@ void Virtual_Machine::run() {
 
 			if (code == OpCode::AND) res = left_to_bool && right_to_bool;
 			if (code == OpCode::OR) res = left_to_bool || right_to_bool;
-			stack.push_back(static_cast<int32_t>(res));
+			stack.emplace_back(static_cast<int32_t>(res));
 
 			break;
 		}
@@ -1066,9 +1074,9 @@ void Virtual_Machine::run() {
 			Value val = std::move(stack.back());
 			stack.pop_back();
 
-			if(code == OpCode::INPUT) stack.push_back(input_num(val));
-			else if (code == OpCode::INPUT_CHAR) stack.push_back(input_char(val));
-			else stack.push_back(input_str(val));
+			if (code == OpCode::INPUT) stack.push_back(input_num(val));
+			else if (code == OpCode::INPUT_CHAR) stack.emplace_back(input_char(val));
+			else stack.emplace_back(input_str(val));
 			break;
 		}
 		case OpCode::TO_INT:
@@ -1083,7 +1091,7 @@ void Virtual_Machine::run() {
 			if (std::holds_alternative<int32_t>(val)) {
 				stack.push_back(std::move(val));
 			}
-			else if (const double* dbl_num = std::get_if <double> (&val)) {
+			else if (const double* dbl_num = std::get_if <double>(&val)) {
 				if (!std::isfinite(*dbl_num)) {
 					throw std::runtime_error("Floating-point overflow on CAST_TO_INT!");
 				}
@@ -1091,10 +1099,10 @@ void Virtual_Machine::run() {
 					*dbl_num <= static_cast<int64_t>(INT32_MIN) - 1) {
 					throw std::runtime_error("Overflow on CAST_TO_INT!");
 				}
-				stack.push_back(static_cast<int32_t>(*dbl_num));
+				stack.emplace_back(static_cast<int32_t>(*dbl_num));
 			}
 			else if (const char* ch = std::get_if<char>(&val)) {
-				stack.push_back(to_arith(*ch));
+				stack.emplace_back(to_arith(*ch));
 			}
 			else if (std::string* str = std::get_if<std::string>(&val)) {
 				int32_t i_num = 0;
@@ -1110,7 +1118,7 @@ void Virtual_Machine::run() {
 				catch (std::exception&) {
 					throw std::runtime_error("Invalid operand on CAST_TO_INT!");
 				}
-				stack.push_back(i_num);
+				stack.emplace_back(i_num);
 			}
 			else {
 				throw std::runtime_error("Invalid operand type on CAST_TO_INT!");
@@ -1128,13 +1136,13 @@ void Virtual_Machine::run() {
 			stack.pop_back();
 
 			if (const int32_t* num = std::get_if<int32_t>(&val)) {
-				stack.push_back(static_cast<double>(*num));
+				stack.emplace_back(static_cast<double>(*num));
 			}
 			else if (std::holds_alternative<double>(val)) {
 				stack.push_back(std::move(val));
 			}
 			else if (const char* ch = std::get_if<char>(&val)) {
-				stack.push_back(static_cast<double>(to_arith(*ch)));
+				stack.emplace_back(static_cast<double>(to_arith(*ch)));
 			}
 			else if (std::string* str = std::get_if<std::string>(&val)) {
 				double d_num = 0;
@@ -1153,7 +1161,7 @@ void Virtual_Machine::run() {
 				catch (std::exception&) {
 					throw std::runtime_error("Invalid operand on CAST_TO_DOUBLE!");
 				}
-				stack.push_back(d_num);
+				stack.emplace_back(d_num);
 			}
 			else {
 				throw std::runtime_error("Invalid operand type on CAST_TO_DOUBLE!");
@@ -1174,7 +1182,7 @@ void Virtual_Machine::run() {
 				if (*num >= 256 || *num < 0) {
 					throw std::runtime_error("Overflow on CAST_TO_CHAR!");
 				}
-				stack.push_back(static_cast<char>(static_cast<unsigned char>(*num)));
+				stack.emplace_back(static_cast<char>(static_cast<unsigned char>(*num)));
 			}
 			else if (const double* dbl_num = std::get_if <double>(&val)) {
 				if (!std::isfinite(*dbl_num)) {
@@ -1183,7 +1191,7 @@ void Virtual_Machine::run() {
 				if (*dbl_num >= 256 || *dbl_num < 0) {
 					throw std::runtime_error("Overflow on CAST_TO_CHAR!");
 				}
-				stack.push_back(static_cast<char>(static_cast<unsigned char>(*dbl_num)));
+				stack.emplace_back(static_cast<char>(static_cast<unsigned char>(*dbl_num)));
 			}
 			else if (std::holds_alternative<char>(val)) {
 				stack.push_back(std::move(val));
@@ -1192,7 +1200,7 @@ void Virtual_Machine::run() {
 				if (str->size() != 1) {
 					throw std::runtime_error("Invalid operand on CAST_TO_CHAR!");
 				}
-				stack.push_back((*str)[0]);
+				stack.emplace_back((*str)[0]);
 			}
 			else {
 				throw std::runtime_error("Invalid operand type on CAST_TO_CHAR!");
@@ -1210,15 +1218,15 @@ void Virtual_Machine::run() {
 			stack.pop_back();
 
 			if (const int32_t* num = std::get_if<int32_t>(&val)) {
-				stack.push_back(std::to_string(*num));
+				stack.emplace_back(std::to_string(*num));
 			}
 			else if (const double* dbl_num = std::get_if <double>(&val)) {
 				std::ostringstream os;
 				os << *dbl_num;
-				stack.push_back(os.str());
+				stack.emplace_back(os.str());
 			}
 			else if (const char* ch = std::get_if<char>(&val)) {
-				stack.push_back(std::string(1,*ch));
+				stack.emplace_back(std::string(1, *ch));
 			}
 			else if (std::holds_alternative<std::string>(val)) {
 				stack.push_back(std::move(val));
@@ -1263,7 +1271,7 @@ void Virtual_Machine::run() {
 			else throw std::runtime_error("Invalid variable type on LEN!");
 
 			stack.pop_back();
-			stack.push_back(static_cast<int32_t>(size));
+			stack.emplace_back(static_cast<int32_t>(size));
 			break;
 		}
 		case OpCode::COPY:
@@ -1316,87 +1324,62 @@ void Virtual_Machine::run() {
 			stack.pop_back();
 			break;
 		}
-		case OpCode::LOAD_INDEX:
-		case OpCode::LOAD_LOCAL_INDEX:
+		case OpCode::GET_INDEX:
 		{
 			if (stack.size() < 2) {
-				throw std::runtime_error("Stack underflow on LOAD_INDEX!");
+				throw std::runtime_error("Stack underflow on GET_INDEX!");
 			}
 
-			int32_t adr = pop_int("Invalid variable type on LOAD_INDEX!");
-			int32_t index = pop_int("Invalid variable type on LOAD_INDEX!");
-			Value& val = get_var_slot(adr, code == OpCode::LOAD_LOCAL_INDEX);
+			int32_t index = pop_int("Invalid variable type on GET_INDEX!");
+			Value container = std::move(stack.back());
+			stack.pop_back();
 
-			if (const ArrayRef* arr = std::get_if<ArrayRef>(&val)) {
+			if (const ArrayRef* arr = std::get_if<ArrayRef>(&container)) {
 				if (arr->arr_ptr >= heap.size()) {
-					throw std::runtime_error("Invalid array pointer on LOAD_INDEX!");
+					throw std::runtime_error("Invalid array pointer on GET_INDEX!");
 				}
 				size_t size = heap[arr->arr_ptr].size();
 				if (index < 0 || static_cast<size_t>(index) >= size) {
-					throw std::runtime_error("Array index out of bounds on LOAD_INDEX!");
+					throw std::runtime_error("Array index out of bounds on GET_INDEX!");
 				}
 				stack.push_back(heap[arr->arr_ptr][static_cast<size_t>(index)]);
 				break;
 			}
-			if (const std::string* str = std::get_if<std::string>(&val)) {
+			if (const std::string* str = std::get_if<std::string>(&container)) {
 				if (index < 0 || static_cast<size_t>(index) >= str->size()) {
-					throw std::runtime_error("String index out of bounds on LOAD_INDEX!");
+					throw std::runtime_error("String index out of bounds on GET_INDEX!");
 				}
-				stack.push_back((*str)[static_cast<size_t>(index)]);
+				stack.emplace_back((*str)[static_cast<size_t>(index)]);
 				break;
 			}
-			throw std::runtime_error("Invalid variable type on LOAD_INDEX!");
+			throw std::runtime_error("Invalid variable type on GET_INDEX!");
 
 			break;
 		}
-		case OpCode::STORE_INDEX:
-		case OpCode::STORE_LOCAL_INDEX:
+		case OpCode::SET_INDEX:
 		{
 			if (stack.size() < 3) {
-				throw std::runtime_error("Stack underflow on STORE_INDEX!");
+				throw std::runtime_error("Stack underflow on SET_INDEX!");
 			}
 
-			int32_t adr = pop_int("Invalid variable type on STORE_INDEX!");
-			int32_t index = pop_int("Invalid variable type on STORE_INDEX!");
+			Value val = std::move(stack.back());
+			stack.pop_back();
+			int32_t index = pop_int("Invalid variable type on SET_INDEX!");
+			Value& container = stack.back();
 
-			Value& val = get_var_slot(adr, code == OpCode::STORE_LOCAL_INDEX);
-
-			if (const ArrayRef* arr = std::get_if<ArrayRef>(&val)) {
+			if (const ArrayRef* arr = std::get_if<ArrayRef>(&container)) {
 				if (arr->arr_ptr >= heap.size()) {
-					throw std::runtime_error("Invalid array pointer on STORE_INDEX!");
+					throw std::runtime_error("Invalid array pointer on SET_INDEX!");
 				}
 				size_t size = heap[arr->arr_ptr].size();
 				if (index < 0 || static_cast<size_t>(index) >= size) {
-					throw std::runtime_error("Array index out of bounds on STORE_INDEX!");
+					throw std::runtime_error("Array index out of bounds on SET_INDEX!");
 				}
-				heap[arr->arr_ptr][static_cast<size_t>(index)] = std::move(stack.back());
-				stack.pop_back();
-				break;
+				heap[arr->arr_ptr][static_cast<size_t>(index)] = val;
 			}
-			if (std::string* str = std::get_if<std::string>(&val)) {
-				if (index < 0 || static_cast<size_t>(index) >= str->size()) {
-					throw std::runtime_error("String index out of bounds on STORE_INDEX!");
-				}
+			else throw std::runtime_error("Invalid variable type on SET_INDEX!");
 
-				Value load_val = std::move(stack.back());
-				stack.pop_back();
-
-				if (const char* load_char = std::get_if<char>(&load_val)) {
-					(*str)[static_cast<size_t>(index)] = *load_char;
-					break;
-				}
-				if (const int32_t* load_num = std::get_if<int32_t>(&load_val)) {
-					if (*load_num < 0 || *load_num > 255) {
-						throw std::runtime_error("Character code out of bounds on STORE_INDEX!");
-					}
-
-					(*str)[static_cast<size_t>(index)] = static_cast<char>(static_cast<unsigned char>(*load_num));
-					break;
-				}
-				throw std::runtime_error("Invalid variable type on STORE_INDEX!");
-			}
-			throw std::runtime_error("Invalid variable type on STORE_INDEX!");
-
+			container = std::move(val);
 			break;
 		}
 		case OpCode::BUILD_ARRAY:

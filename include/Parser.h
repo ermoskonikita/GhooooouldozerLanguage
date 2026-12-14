@@ -45,8 +45,6 @@ private:
 
 	void emitLoad(const VarInfo& var);
 	void emitStore(const VarInfo& var);
-	void emitLoadIndex(const VarInfo& var);
-	void emitStoreIndex(const VarInfo& var);
 
 	size_t label_counter = 0;
 	size_t if_counter = 0;
@@ -58,6 +56,7 @@ private:
 	void advance();
 	void expect(TokenType type, const std::string& error_msg);
 
+	bool parsePostfixChain();
 	void parseFactor();
 	void parseTerm();
 	void parseExpression();

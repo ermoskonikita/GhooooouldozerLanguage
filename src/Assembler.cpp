@@ -4,7 +4,7 @@
 #include <cmath>
 
 static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
-		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },
+		{ "POP", OpCode::POP },{ "DUP", OpCode::DUP },{ "DUP2", OpCode::DUP2 },
 		{ "ADD", OpCode::ADD },{ "SUB", OpCode::SUB },{ "MUL", OpCode::MUL },
 		{ "DIV", OpCode::DIV },{ "MOD", OpCode::MOD },{ "NEG", OpCode::NEG },
 		{ "INC", OpCode::INC },{ "DEC", OpCode::DEC },
@@ -16,9 +16,8 @@ static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
 		{ "PRINT", OpCode::PRINT },{ "INPUT", OpCode::INPUT },{ "INPUT_CHAR", OpCode::INPUT_CHAR },{ "INPUT_STR", OpCode::INPUT_STR },
 		{ "LEN", OpCode::LEN },{ "COPY", OpCode::COPY },{ "RET", OpCode::RET },{ "ENTER", OpCode::ENTER },
 		{ "LOAD", OpCode::LOAD },{ "STORE", OpCode::STORE },
-		{ "LOAD_INDEX", OpCode::LOAD_INDEX },{ "STORE_INDEX", OpCode::STORE_INDEX },
 		{ "LOAD_LOCAL", OpCode::LOAD_LOCAL },{ "STORE_LOCAL", OpCode::STORE_LOCAL },
-		{ "LOAD_LOCAL_INDEX", OpCode::LOAD_LOCAL_INDEX },{ "STORE_LOCAL_INDEX", OpCode::STORE_LOCAL_INDEX },
+		{ "GET_INDEX", OpCode::GET_INDEX },{ "SET_INDEX", OpCode::SET_INDEX },
 		{ "TO_INT", OpCode::TO_INT },{ "TO_DOUBLE", OpCode::TO_DOUBLE },{ "TO_CHAR", OpCode::TO_CHAR },
 		{ "TO_STR", OpCode::TO_STR },{ "TO_BOOL", OpCode::TO_BOOL },
 		{ "SWAP", OpCode::SWAP },{ "SWAP3", OpCode::SWAP3 },{ "HALT", OpCode::HALT }
@@ -98,7 +97,7 @@ void Assembler::PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& posit
 		throw std::runtime_error("Assembler: Fatal error!");
 	}
 
-	if (raw_len < 0 ||  raw_len > 10'000'000) {
+	if (raw_len < 0 ||  raw_len > MAX_STRING_SIZE) {
 		throw std::runtime_error("Assembler: resulting string is too large!");
 	}
 
@@ -214,7 +213,7 @@ std::vector<uint8_t> Assembler::Compile() {
 					throw std::runtime_error("Assembler: Fatal error!");
 				}
 
-				if (len < 0 || len > 10'000'000) {
+				if (len < 0 || len > MAX_STRING_SIZE) {
 					throw std::runtime_error("Assembler: resulting string is too large!");
 				}
 				position += len;

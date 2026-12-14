@@ -93,16 +93,52 @@ void Parser::emitStore(const VarInfo& var) {
 	else target_bytecode->push_back("STORE");
 }
 
-void Parser::emitLoadIndex(const VarInfo& var) {
-	target_bytecode->push_back("PUSH " + std::to_string(var.address));
-	if (var.is_local) target_bytecode->push_back("LOAD_LOCAL_INDEX");
-	else target_bytecode->push_back("LOAD_INDEX");
-}
+bool Parser::parsePostfixChain() {
+	bool last_was_index = false;
 
-void Parser::emitStoreIndex(const VarInfo& var) {
-	target_bytecode->push_back("PUSH " + std::to_string(var.address));
-	if (var.is_local) target_bytecode->push_back("STORE_LOCAL_INDEX");
-	else target_bytecode->push_back("STORE_INDEX");
+	TokenType cur = current().type;
+	while (cur == TokenType::LBracket || cur == TokenType::Dot) {
+		advance();
+		if (cur == TokenType::LBracket) {
+			parseAssign();
+			expect(TokenType::RBracket, "Expected ]!");
+			target_bytecode->push_back("GET_INDEX");
+
+			last_was_index = true;
+		}
+		else {
+			const std::string& method_name = current().text;
+			expect(TokenType::Identifier, "Expected name of method!");
+			expect(TokenType::LParen, "Expected (!");
+			uint8_t params_counter = 0;
+			while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
+				parseAssign();
+
+				if (params_counter < UINT8_MAX) {
+					params_counter++;
+				}
+				else {
+					throw std::runtime_error("Number of params limit exceeded(<256)!");
+				}
+				if (pos < token_vec.size() &&
+					token_vec[pos].type == TokenType::Comma) {
+					advance();
+					if (current().type == TokenType::RParen) {
+						throw std::runtime_error("Expected expression or identifier after comma!");
+					}
+				}
+				else break;
+			}
+			expect(TokenType::RParen, "Expected )!");
+			target_bytecode->push_back("CALL_METHOD " + std::to_string(resolveMethodID(method_name))
+				+ ' ' + std::to_string(params_counter));
+
+			last_was_index = false;
+		}
+		cur = current().type;
+	}
+
+	return last_was_index;
 }
 
 void Parser::parseFactor() {
@@ -176,36 +212,28 @@ void Parser::parseFactor() {
 
 		if (pos + 2 < token_vec.size() && token_vec[pos + 1].type == TokenType::Identifier
 			&& token_vec[pos + 2].type != TokenType::LParen) {
-			advance();
 
+			advance();
 			const std::string& id_name = current().text;
 			advance();
-			if (current().type != TokenType::LBracket) {
 
-				VarInfo var = getVar(id_name);
-				emitLoad(var);
+			VarInfo var = getVar(id_name);
+			emitLoad(var);
 
+			if (current().type != TokenType::LBracket && current().type != TokenType::Dot) {
 				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
 				target_bytecode->push_back("DUP");
 
 				emitStore(var);
 			}
 			else {
-				advance();
-
-				parseAssign();
-				target_bytecode->push_back("DUP");
-
-				expect(TokenType::RBracket, "Expected ]!");
-
-				VarInfo var = getVar(id_name);
-				emitLoadIndex(var);
+				if (!parsePostfixChain()) {
+					throw std::runtime_error("Lvalue required as increment/decrement operand!");
+				}
+				target_bytecode->insert(target_bytecode->end() - 1,"DUP2");
 
 				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
-				target_bytecode->push_back("DUP");
-				target_bytecode->push_back("SWAP3");
-
-				emitStoreIndex(var);
+				target_bytecode->push_back("SET_INDEX");
 			}
 		}
 		else if (pos + 2 >= token_vec.size()) throw std::runtime_error("Expected expression or semicolon!");
@@ -258,33 +286,6 @@ void Parser::parseFactor() {
 			expect(TokenType::RParen, "Expected )!");
 			target_bytecode->push_back("CALL " + id_name);
 		}
-		else if (cur_in_id == TokenType::LBracket) {
-			advance();
-
-			parseAssign();
-			expect(TokenType::RBracket, "Expected ]!");
-
-			VarInfo var = getVar(id_name);
-
-			TokenType cur_inc_dec = current().type;
-			if (cur_inc_dec == TokenType::PlusPlus || cur_inc_dec == TokenType::MinusMinus) {
-				target_bytecode->push_back("DUP");
-				advance();
-
-				emitLoadIndex(var);
-
-				target_bytecode->push_back("DUP");
-				target_bytecode->push_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
-
-				target_bytecode->push_back("SWAP");
-				target_bytecode->push_back("SWAP3");
-
-				emitStoreIndex(var);
-			}
-			else {
-				emitLoadIndex(var);
-			}
-		}
 		else if (cur_in_id == TokenType::PlusPlus || cur_in_id == TokenType::MinusMinus) {
 			advance();
 
@@ -327,33 +328,26 @@ void Parser::parseFactor() {
 	}
 	else throw std::runtime_error("Expected expression or number!");
 
-	while (current().type == TokenType::Dot) {
-		advance();
-		const std::string& method_name = current().text;
-		expect(TokenType::Identifier, "Expected name of method!");
-		expect(TokenType::LParen, "Expected (!");
-		uint8_t params_counter = 0;
-		while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
-			parseAssign();
-			
-			if (params_counter < UINT8_MAX) {
-				params_counter++;
+	if (current().type == TokenType::LBracket || current().type == TokenType::Dot) {
+		bool last_was_index = parsePostfixChain();
+
+		TokenType cur_inc_dec = current().type;
+		if (cur_inc_dec == TokenType::PlusPlus || cur_inc_dec == TokenType::MinusMinus) {
+			if (!last_was_index) {
+				throw std::runtime_error("Lvalue required as increment/decrement operand!");
 			}
-			else {
-				throw std::runtime_error("Number of params limit exceeded(<256)!");
-			}
-			if (pos < token_vec.size() &&
-				token_vec[pos].type == TokenType::Comma) {
-				advance();
-				if (current().type == TokenType::RParen) {
-					throw std::runtime_error("Expected expression or identifier after comma!");
-				}
-			}
-			else break;
+
+			target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
+			target_bytecode->push_back("SWAP3");
+			target_bytecode->push_back("SWAP");
+			target_bytecode->push_back("DUP2");
+			target_bytecode->push_back("GET_INDEX");
+			target_bytecode->push_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
+			target_bytecode->push_back("SET_INDEX");
+			target_bytecode->push_back("POP");
+
+			advance();
 		}
-		expect(TokenType::RParen, "Expected )!");
-		target_bytecode->push_back("CALL_METHOD " + std::to_string(resolveMethodID(method_name))
-			+ ' ' + std::to_string(params_counter));
 	}
 }
 
@@ -536,33 +530,19 @@ void Parser::parseAssign() {
 		}
 	}
 	else if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() &&
-		token_vec[pos + 1].type == TokenType::LBracket) {
+		(token_vec[pos + 1].type == TokenType::LBracket || token_vec[pos + 1].type == TokenType::Dot)) {
+		parseOr();
 
-		size_t rollback_pos = pos;
-		std::vector<std::string>* copy_ptr = target_bytecode;
-		std::vector<std::string> check_vector;
-		target_bytecode = &check_vector;
-
-		const std::string& id_name = current().text;
-		advance();
-		advance();
-
-		parseAssign();
-
-		expect(TokenType::RBracket, "Expected ]!");
-
-		target_bytecode = copy_ptr;
 		TokenType cur = current().type;
 		if (cur == TokenType::Assign) {
+			if (target_bytecode->empty() || target_bytecode->back() != "GET_INDEX") {
+				throw std::runtime_error("Lvalue required as left operand of assignment!");
+			}
+			target_bytecode->pop_back();
 
 			advance();
 			parseAssign();
-			target_bytecode->push_back("DUP");
-
-			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
-			
-			VarInfo var = getVar(id_name);
-			emitStoreIndex(var);
+			target_bytecode->push_back("SET_INDEX");
 		}
 		else if (cur == TokenType::PlusAssign ||
 			cur == TokenType::MinusAssign ||
@@ -575,24 +555,15 @@ void Parser::parseAssign() {
 			cur == TokenType::ShlAssign || 
 			cur == TokenType::ShrAssign) {
 
+			if (target_bytecode->empty() || target_bytecode->back() != "GET_INDEX") {
+				throw std::runtime_error("Lvalue required as left operand of assignment!");
+			}
+
 			advance();
-
-			target_bytecode->insert(target_bytecode->end(), check_vector.begin(), check_vector.end());
-			target_bytecode->push_back("DUP");
-
-			VarInfo var = getVar(id_name);
-			emitLoadIndex(var);
-
+			target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
 			parseAssign();
 			target_bytecode->push_back(assignType(cur));
-			target_bytecode->push_back("DUP");
-			target_bytecode->push_back("SWAP3");
-
-			emitStoreIndex(var);
-		}
-		else {
-			pos = rollback_pos;
-			parseOr();
+			target_bytecode->push_back("SET_INDEX");
 		}
 	}
 	else {

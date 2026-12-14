@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <chrono>
 
 #ifdef _WIN32
 #include <conio.h>
@@ -35,6 +36,10 @@ int main(int argc, char* argv[]) {
 			buf << file.rdbuf();
 			file.close();
 
+			using clock = std::chrono::steady_clock;
+
+			auto t0 = clock::now();
+
 			Lexer lexer(std::move(buf).str());
 			Parser parser(lexer.tokenize());
 			parser.parse();
@@ -43,6 +48,9 @@ int main(int argc, char* argv[]) {
 
 			Virtual_Machine vm(assembler.Compile());
 			vm.run();
+			auto t1 = clock::now();
+			double run_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+			std::cout << "\nRun: " << run_ms << " ms\n";
 		}
 		catch (const std::exception& ex) {
 			std::cerr << ex.what() << '\n';

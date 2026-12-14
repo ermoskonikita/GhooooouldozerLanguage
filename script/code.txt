@@ -1,94 +1,43 @@
-// 1. Пустой массив и базовые методы
-empty_arr = [];
-print "1. Empty: ";
-print empty_arr;
-print " | empty=";
-print empty_arr.empty();
-print " | len=";
-print length(empty_arr);
-print "\n";
+m = [[1, 2], [3, 4]];
+print m[0][1];
 
-empty_arr.push_back(10);
-empty_arr.push_front(5);
-print "   After push: ";
-print empty_arr;
-print "\n";
+x = m[1][0] = 99;
+print x;
+print m[1][0];
 
-// 2. Инициализация списком (литералы + выражения) и вызов метода прямо на литерале
-x = 3;
-nums = [10, 20 + 5, x * 10, 40];
-print "2. Nums: ";
-print nums;
-print " | literal size=";
-print [100, 200, 300].size();
-print "\n";
+m[0][0] += 10;
+m[1][1] *= 5;
+print m[0][0];
+print m[1][1];
 
-// 3. Присваивание по ссылке (arr2 = arr1)
-alias = nums;
-alias[1] = 999;
-alias.push_back(50);
-print "3. Shared ref -> nums: ";
-print nums;
-print " | alias: ";
-print alias;
-print "\n";
+print ++m[0][0];
+print m[0][0];
+print m[1][1]--;
+print m[1][1];
 
-// 4. Вложенные массивы (матрица)
-// Примечание: двойная индексация matrix[1][0] пока не поддерживается парсером,
-// поэтому строку матрицы получаем через промежуточную переменную или .back()/.front()
-matrix = [[1, 2], [3, 4], [5, 6]];
-row = matrix[1];
-row[0] = 333;
-print "4. Matrix: ";
-print matrix;
-print " | elem=";
-print row[0];
-print "\n";
+m[0].push_back(77);
+print m[0][2];
+m.front()[2] += 3;
+print m[0][2];
+print m.back().size();
 
-// 5. Передача и возврат массивов в функциях + локальные массивы
-func build_range(n) {
-    res = [];
-    for (i = 0; i < n; i++) {
-        res.push_back(i * i);
-    }
-    return res;
+func make_matrix() {
+    return [[10, 20], [30, 40]];
 }
 
-func append_tag(arr, tag) {
-    arr.push_back(tag);
-    return arr.size();
+print [100, 200, 300][1];
+print "hello"[4];
+print make_matrix()[1][0];
+print (m[0])[1];
+
+func test_local(arr) {
+    local_m = [[5, 6], [7, 8]];
+    local_m[0][1] += arr[0]++;
+    print local_m[0][1];
+    print arr[0];
+    return ++local_m[1][0];
 }
 
-squares = build_range(5);
-sz = append_tag(squares, "end");
-print "5. Funcs: ";
-print squares;
-print " | size=";
-print sz;
-print "\n";
-
-// 6. Остальные методы (insert, erase, find, pop, resize, clear)
-squares.insert(1, 777);
-erased = squares.erase(2);
-idx = squares.find(9);
-first = squares.pop_front();
-last = squares.pop_back();
-print "6. Methods: ";
-print squares;
-print " | erased=";
-print erased;
-print " | find(9)=";
-print idx;
-print " | popped=";
-print first;
-print ",";
-print last;
-print "\n";
-
-squares.resize(2);
-print "   After resize(2): ";
-print squares;
-squares.clear();
-print " | after clear: ";
-print squares;
-print "\n";
+a = [10, 20];
+print test_local(a);
+print a[0];
