@@ -62,6 +62,7 @@ private:
 	void parseExpression();
 	void parseShift();
 	void parseComparison();
+	void parseEquals();
 	void parseBAnd();
 	void parseBXor();
 	void parseBOr();

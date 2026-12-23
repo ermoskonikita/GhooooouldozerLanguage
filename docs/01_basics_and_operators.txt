@@ -1,0 +1,42 @@
+// Variables, unary minus, and arithmetic (int and double) respecting operator precedence
+x = 10;
+y = -x + (20 * 3) / 2 - (10 % 3);   // 19 (int)
+pi = 3.14159;
+half = 5 / 2.0;                     // 2.5 (double)
+
+// Compound arithmetic assignments
+x += 5;   // 15
+x -= 2;   // 13
+x *= 3;   // 39
+x /= 4;   // 9
+x %= 5;   // 4
+pi *= 2;  // 6.28318
+
+// Bitwise operations (int only)
+bits = 1;
+bits <<= 4;                         // 16
+bits >>= 1;                         // 8
+bits &= 15;                         // 8
+bits |= 2;                          // 10
+bits ^= 3;                          // 9
+inv = ~bits;                        // -10
+b = (bits << 2) | (bits >> 1) ^ (bits & 1); // 37
+
+// Boolean literals, comparisons, and short-circuit logical operators (||, &&, !)
+// Comparisons and && / || always return int (1 or 0), including on the short-circuit branch
+flag = true && !false;
+cmp = (x == 1) || (x != 2) && !(x < 0) && (x <= 10) && (x > 0) && (x >= 1);
+prec = 1 < 2 == 2 < 1;              // 0 (== and != have lower precedence than <, <=, >, >=)
+
+// Prefix and postfix increment / decrement
+++x;
+x++;
+--x;
+x--;
+
+// Explicit type casts
+i_val = int(pi);                    // 6 (int)
+d_val = double(x);                  // double
+c_val = char(65);                   // 'A' (char)
+s_val = string(42);                 // "42" (string)
+b_val = bool("non-empty");          // 1 (int)

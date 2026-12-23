@@ -1,0 +1,44 @@
+x = 5;
+n = 5;
+
+// if / else if / else statements and truthiness (is_truthy)
+// Falsy values: 0, 0.0, '\0', "", and []; everything else is truthy
+if (x > 5) {
+	print "gt\n";
+}
+else if (x == 5) {
+	print "eq\n";
+}
+else {
+	print x;
+}
+
+if ([]) {
+	print "non-empty array\n";
+}
+if ("") {
+	print "non-empty string\n";
+}
+
+// while loop with continue and break
+i = 0;
+while (i < n) {
+	i++;
+	if (i == 2) {
+		continue;
+	}
+	if (i == 4) {
+		break;
+	}
+}
+
+// Standard for loop
+arr = [0, 0, 0, 0];
+for (j = 0; j < arr.size(); j++) {
+	arr[j] = j;
+}
+
+// for loop with omitted init and step sections
+for (; i > 0; ) {
+	i--;
+}

@@ -1,0 +1,11 @@
+// Interactive input (with or without a prompt string)
+// Empty parentheses like input() are not supported — omit them when passing no prompt
+user_num = input("Enter number: ");
+user_ch = input_char("Enter char: ");
+user_str = input_str;
+
+// Without prompt:
+// raw_num = input;
+// raw_ch = input_char;
+
+print user_str + ": " + user_ch + " -> " + user_num + "\n";

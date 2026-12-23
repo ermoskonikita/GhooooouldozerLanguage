@@ -1,0 +1,50 @@
+// Character literals (including escape sequences)
+ch = 'a';
+nl = '\n';
+tab = '\t';
+zero = '\0';
+quote = '\'';
+slash = '\\';
+
+// Mixed arithmetic with char (code range: 0..255)
+next_ch = ch + 1;                   // 'b' (char)
+prev_ch = 'z' - 2;                  // 'x' (char)
+diff = 'c' - 'a';                   // 2 (int)
+code_sum = 'A' + ' ';               // 97 (int)
+scaled = 3.5 * 'c';                 // 346.5 (double)
+stars = '*' * 5;                    // "*****" (string)
+
+// String concatenation, repetition, length, and indexing
+str = "hello";
+str = str + " world" + '!';         // "hello world!"
+str[0] = 'H';                       // Assign char by index
+str[5] = char(95);                  // Assign '_' (SET_INDEX accepts only char, not int)
+str_len = length(str);              // 12
+first_char = str[0];                // 'H' (char)
+repeated = "ab" * 3;                // "ababab"
+
+// Increment and decrement of a character inside a string
+++str[0];                           // 'I' (returns the new value)
+old_ch = str[0]++;                  // old_ch = 'I', str[0] becomes 'J'
+--str[0];                           // 'I' (returns the new value)
+str[0]--;                           // returns 'I', str[0] becomes 'H'
+
+// String methods (read-only; find accepts char or string)
+sz = str.size();                    // 12
+is_emp = "".empty();                // 1 (0 for non-empty strings)
+front_ch = str.front();             // 'H'
+back_ch = str.back();               // '!'
+pos_word = str.find("world");       // 6
+pos_ch = str.find('!');             // 11
+pos_miss = str.find("xyz");         // -1 (if not found)
+
+// Strings are compared by content
+eq = ("abc" == "ab" + 'c');         // 1
+lt = ("ab" < "abc");                // 1
+
+// Reference semantics and shallow copying via copy()
+alias = str;
+alias[0] = 'h';                     // Also modifies str ("hello_world!")
+str_copy = copy(str);
+str_copy[0] = 'H';                  // Does not modify the original str
+same_num = copy(42);                // Primitives are returned unchanged

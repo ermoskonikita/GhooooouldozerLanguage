@@ -5,13 +5,16 @@
 #include <string>
 #include <variant>
 
-struct ArrayRef {
-	size_t arr_ptr;
-	bool operator ==(const ArrayRef& other) const { return this->arr_ptr == other.arr_ptr; };
-	bool operator !=(const ArrayRef& other) const { return !this->operator==(other); };
+enum class MethodID : uint16_t;
+
+struct ObjectRef {
+	size_t id;
+	bool operator ==(const ObjectRef& other) const { return this->id == other.id; };
+	bool operator !=(const ObjectRef& other) const { return !this->operator==(other); };
 };
 
-using Value = std::variant<int32_t, double, char, std::string, ArrayRef>;
+using Value = std::variant<int32_t, double, char, ObjectRef>;
+using HeapObject = std::variant<std::string, std::deque<Value>>;
 
 struct CallFrame {
 	size_t return_ip;
@@ -27,7 +30,7 @@ private:
 
 	std::vector<Value> variables;
 	std::vector<Value> locals_stack;
-	std::vector<std::deque<Value>> heap;
+	std::vector<HeapObject> heap;
 
 	size_t ip = 0;
 	size_t fp = 0;
@@ -45,7 +48,17 @@ private:
 	Value& get_var_slot(int32_t adr, bool is_local);
 	bool is_truthy(const Value& val) const;
 	void print_value(const Value& val) const;
+	void print_value_impl(const Value& val, std::vector<size_t>& active) const;
+	bool values_equal(const Value& left, const Value& right) const;
 	void exec_method(uint16_t method_id, uint8_t argc);
+	void exec_array_method(std::deque<Value>& arr, MethodID method, size_t receiver_idx, uint8_t argc);
+	void exec_string_method(const std::string& str, MethodID method, size_t receiver_idx, uint8_t argc);
+	template<typename Container>
+	bool try_container_method(const Container& cont, MethodID method, size_t receiver_idx, uint8_t argc);
+	ObjectRef alloc_string(std::string str);
+	ObjectRef alloc_array(std::deque<Value> arr);
+	HeapObject& get_heap_obj(ObjectRef ref);
+	const HeapObject& get_heap_obj(ObjectRef ref) const;
 public:
 	Virtual_Machine(std::vector<uint8_t> bc);
 	void run();

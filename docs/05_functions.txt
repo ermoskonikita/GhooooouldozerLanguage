@@ -1,0 +1,35 @@
+// Functions can be called before their declaration (forward reference)
+early = add(2, 3);                  // 5
+
+// Function declaration with a return value
+// Without return, a function implicitly returns 0; bare return; is not supported
+func add(a, b) {
+	return a + b;
+}
+
+// Arrays and strings are passed by reference (ObjectRef): mutations are visible outside
+func fill(a, val) {
+	for (k = 0; k < a.size(); k++) {
+		a[k] = val;
+	}
+}
+
+func capitalize_first(s) {
+	if (!s.empty()) {
+		s[0] = 'H';
+	}
+}
+
+// A global variable is visible inside a function only if declared above it
+base = 10;
+func add_base(v) {
+	return v + base;
+}
+
+arr = [0, 0, 0];
+fill(arr, 42);                      // [42, 42, 42]
+
+word = "hello";
+capitalize_first(word);             // "Hello"
+
+res = add_base(early);              // 15

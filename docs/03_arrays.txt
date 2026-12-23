@@ -1,0 +1,47 @@
+// Creating dynamic arrays (heterogeneous and empty)
+arr = [10, 20.5, 'Z', "text", true];
+empty_arr = [];
+
+// Indexing, compound assignment, and element increment / decrement
+arr[0] += 5;                        // 15
+++arr[0];                           // 16
+arr[0]++;                           // returns 16, arr[0] becomes 17
+--arr[0];                           // 16
+arr[0]--;                           // returns 16, arr[0] becomes 15
+n = length(arr);                    // 5
+
+// Array methods
+arr.push_back(100);                 // Append to the end
+arr.push_front(0);                  // Prepend to the front
+first = arr.front();                // First element without removal
+last = arr.back();                  // Last element without removal
+arr.insert(2, "mid");               // Insert at index
+erased = arr.erase(2);              // Remove and return element at index
+idx = arr.find("text");             // First matching index or -1 (arrays compared by reference)
+popped_b = arr.pop_back();          // Remove and return last element
+popped_f = arr.pop_front();         // Remove and return first element
+sz = arr.size();                    // Current array size
+is_emp = arr.empty();               // Empty check (1 or 0)
+arr.resize(4);                      // Resize (new slots are filled with 0)
+
+// Method chaining (methods without a return value leave the array itself on the stack)
+chained = [];
+chained.push_back(10).push_back(20).push_front(5);         // [5, 10, 20]
+first_after_clear = chained.clear().push_back(42).front(); // 42
+
+// Reference semantics, comparison, and shallow copying via copy()
+alias = arr;
+alias[0] = 77;                      // Also modifies arr
+same_ref = (arr == alias);          // 1 (arrays are compared by reference, not content)
+diff_lit = ([1, 2] == [1, 2]);      // 0
+
+arr_copy = copy(arr);               // Independent shallow copy on the heap
+arr_copy[0] = 999;                  // Does not modify the original arr
+copy(arr).push_back(777);           // Method call on a copy (original arr stays unchanged)
+arr_copy.clear();
+
+// Cyclic arrays (cycles are printed as [...])
+cyc = [1, 2];
+cyc.push_back(cyc);
+print cyc;                          // [1, 2, [...]]
+print "\n";

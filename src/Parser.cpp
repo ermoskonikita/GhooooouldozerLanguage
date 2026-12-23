@@ -28,7 +28,7 @@ static uint16_t resolveMethodID(std::string_view name) {
 	return static_cast<uint16_t>(it->second);
 }
 
-Parser::Parser(std::vector<Token> t_vec) : token_vec(std::move(t_vec)),target_bytecode(&main_bytecode) {}
+Parser::Parser(std::vector<Token> t_vec) : token_vec(std::move(t_vec)), target_bytecode(&main_bytecode) {}
 
 const Token& Parser::current() { return token_vec[pos]; }
 void Parser::advance() { pos++; }
@@ -83,14 +83,14 @@ VarInfo Parser::declare_or_getVar(const std::string& str) {
 
 void Parser::emitLoad(const VarInfo& var) {
 	target_bytecode->push_back("PUSH " + std::to_string(var.address));
-	if(var.is_local) target_bytecode->push_back("LOAD_LOCAL");
-	else target_bytecode->push_back("LOAD");
+	if (var.is_local) target_bytecode->emplace_back("LOAD_LOCAL");
+	else target_bytecode->emplace_back("LOAD");
 }
 
 void Parser::emitStore(const VarInfo& var) {
 	target_bytecode->push_back("PUSH " + std::to_string(var.address));
-	if (var.is_local) target_bytecode->push_back("STORE_LOCAL");
-	else target_bytecode->push_back("STORE");
+	if (var.is_local) target_bytecode->emplace_back("STORE_LOCAL");
+	else target_bytecode->emplace_back("STORE");
 }
 
 bool Parser::parsePostfixChain() {
@@ -102,7 +102,7 @@ bool Parser::parsePostfixChain() {
 		if (cur == TokenType::LBracket) {
 			parseAssign();
 			expect(TokenType::RBracket, "Expected ]!");
-			target_bytecode->push_back("GET_INDEX");
+			target_bytecode->emplace_back("GET_INDEX");
 
 			last_was_index = true;
 		}
@@ -147,17 +147,17 @@ void Parser::parseFactor() {
 	if (cur == TokenType::Not) {
 		advance();
 		parseFactor();
-		target_bytecode->push_back("NOT");
+		target_bytecode->emplace_back("NOT");
 	}
 	else if (cur == TokenType::BNot) {
 		advance();
 		parseFactor();
-		target_bytecode->push_back("BNOT");
+		target_bytecode->emplace_back("BNOT");
 	}
 	else if (cur == TokenType::Minus) {
 		advance();
 		parseFactor();
-		target_bytecode->push_back("NEG");
+		target_bytecode->emplace_back("NEG");
 	}
 	else if (
 		cur == TokenType::Input ||
@@ -170,12 +170,12 @@ void Parser::parseFactor() {
 			expect(TokenType::RParen, "Expected )!");
 		}
 		else {
-			target_bytecode->push_back("PUSH_STR 0 ");
+			target_bytecode->emplace_back("PUSH_STR 0 ");
 		}
-		
-		if(cur == TokenType::Input) target_bytecode->push_back("INPUT");
-		else if (cur == TokenType::InputStr) target_bytecode->push_back("INPUT_STR");
-		else target_bytecode->push_back("INPUT_CHAR");
+
+		if (cur == TokenType::Input) target_bytecode->emplace_back("INPUT");
+		else if (cur == TokenType::InputStr) target_bytecode->emplace_back("INPUT_STR");
+		else target_bytecode->emplace_back("INPUT_CHAR");
 	}
 	else if (
 		cur == TokenType::IntCast ||
@@ -187,26 +187,26 @@ void Parser::parseFactor() {
 		expect(TokenType::LParen, "Expected (!");
 		parseAssign();
 		expect(TokenType::RParen, "Expected )!");
-		
-		if(cur == TokenType::IntCast) target_bytecode->push_back("TO_INT");
-		else if (cur == TokenType::DoubleCast) target_bytecode->push_back("TO_DOUBLE");
-		else if (cur == TokenType::CharCast) target_bytecode->push_back("TO_CHAR");
-		else if (cur == TokenType::StringCast) target_bytecode->push_back("TO_STR");
-		else if (cur == TokenType::BoolCast) target_bytecode->push_back("TO_BOOL");
+
+		if (cur == TokenType::IntCast) target_bytecode->emplace_back("TO_INT");
+		else if (cur == TokenType::DoubleCast) target_bytecode->emplace_back("TO_DOUBLE");
+		else if (cur == TokenType::CharCast) target_bytecode->emplace_back("TO_CHAR");
+		else if (cur == TokenType::StringCast) target_bytecode->emplace_back("TO_STR");
+		else if (cur == TokenType::BoolCast) target_bytecode->emplace_back("TO_BOOL");
 	}
 	else if (cur == TokenType::Length) {
 		advance();
 		expect(TokenType::LParen, "Expected (!");
 		parseAssign();
 		expect(TokenType::RParen, "Expected )!");
-		target_bytecode->push_back("LEN");
+		target_bytecode->emplace_back("LEN");
 	}
 	else if (cur == TokenType::Copy) {
 		advance();
 		expect(TokenType::LParen, "Expected (!");
 		parseAssign();
 		expect(TokenType::RParen, "Expected )!");
-		target_bytecode->push_back("COPY");
+		target_bytecode->emplace_back("COPY");
 	}
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
 
@@ -221,8 +221,8 @@ void Parser::parseFactor() {
 			emitLoad(var);
 
 			if (current().type != TokenType::LBracket && current().type != TokenType::Dot) {
-				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
-				target_bytecode->push_back("DUP");
+				target_bytecode->emplace_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
+				target_bytecode->emplace_back("DUP");
 
 				emitStore(var);
 			}
@@ -230,10 +230,10 @@ void Parser::parseFactor() {
 				if (!parsePostfixChain()) {
 					throw std::runtime_error("Lvalue required as increment/decrement operand!");
 				}
-				target_bytecode->insert(target_bytecode->end() - 1,"DUP2");
+				target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
 
-				target_bytecode->push_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
-				target_bytecode->push_back("SET_INDEX");
+				target_bytecode->emplace_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
+				target_bytecode->emplace_back("SET_INDEX");
 			}
 		}
 		else if (pos + 2 >= token_vec.size()) throw std::runtime_error("Expected expression or semicolon!");
@@ -252,11 +252,11 @@ void Parser::parseFactor() {
 		advance();
 	}
 	else if (cur == TokenType::True) {
-		target_bytecode->push_back("PUSH 1");
+		target_bytecode->emplace_back("PUSH 1");
 		advance();
 	}
 	else if (cur == TokenType::False) {
-		target_bytecode->push_back("PUSH 0");
+		target_bytecode->emplace_back("PUSH 0");
 		advance();
 	}
 	else if (cur == TokenType::String) {
@@ -278,7 +278,7 @@ void Parser::parseFactor() {
 			advance();
 
 			size_t params_size = it->second.params_counter;
-			for (size_t i = 0;i < params_size;i++) {
+			for (size_t i = 0; i < params_size; i++) {
 				parseAssign();
 				if (i + 1 < params_size) expect(TokenType::Comma, "Expected comma!");
 			}
@@ -292,9 +292,9 @@ void Parser::parseFactor() {
 			VarInfo var = getVar(id_name);
 			emitLoad(var);
 
-			target_bytecode->push_back("DUP");
-			target_bytecode->push_back(cur_in_id == TokenType::PlusPlus ? "INC" : "DEC");
-		
+			target_bytecode->emplace_back("DUP");
+			target_bytecode->emplace_back(cur_in_id == TokenType::PlusPlus ? "INC" : "DEC");
+
 			emitStore(var);
 		}
 		else {
@@ -338,13 +338,13 @@ void Parser::parseFactor() {
 			}
 
 			target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
-			target_bytecode->push_back("SWAP3");
-			target_bytecode->push_back("SWAP");
-			target_bytecode->push_back("DUP2");
-			target_bytecode->push_back("GET_INDEX");
-			target_bytecode->push_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
-			target_bytecode->push_back("SET_INDEX");
-			target_bytecode->push_back("POP");
+			target_bytecode->emplace_back("SWAP3");
+			target_bytecode->emplace_back("SWAP");
+			target_bytecode->emplace_back("DUP2");
+			target_bytecode->emplace_back("GET_INDEX");
+			target_bytecode->emplace_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
+			target_bytecode->emplace_back("SET_INDEX");
+			target_bytecode->emplace_back("POP");
 
 			advance();
 		}
@@ -358,13 +358,13 @@ void Parser::parseTerm() {
 		advance();
 		parseFactor();
 		if (cur == TokenType::Star) {
-			target_bytecode->push_back("MUL");
+			target_bytecode->emplace_back("MUL");
 		}
-		else if(cur == TokenType::Slash) {
-			target_bytecode->push_back("DIV");
+		else if (cur == TokenType::Slash) {
+			target_bytecode->emplace_back("DIV");
 		}
 		else {
-			target_bytecode->push_back("MOD");
+			target_bytecode->emplace_back("MOD");
 		}
 
 		cur = current().type;
@@ -378,10 +378,10 @@ void Parser::parseExpression() {
 		advance();
 		parseTerm();
 		if (cur == TokenType::Plus) {
-			target_bytecode->push_back("ADD");
+			target_bytecode->emplace_back("ADD");
 		}
 		else {
-			target_bytecode->push_back("SUB");
+			target_bytecode->emplace_back("SUB");
 		}
 
 		cur = current().type;
@@ -395,10 +395,10 @@ void Parser::parseShift() {
 		advance();
 		parseExpression();
 		if (cur == TokenType::Shl) {
-			target_bytecode->push_back("SHL");
+			target_bytecode->emplace_back("SHL");
 		}
 		else {
-			target_bytecode->push_back("SHR");
+			target_bytecode->emplace_back("SHR");
 		}
 
 		cur = current().type;
@@ -409,37 +409,47 @@ void Parser::parseComparison() {
 	parseShift();
 	TokenType cur = current().type;
 	while (cur == TokenType::Less || cur == TokenType::Greater
-		  || cur == TokenType::Equal || cur == TokenType::LessEqual
-		  || cur == TokenType::GreaterEqual || cur == TokenType::NotEqual) {
+		|| cur == TokenType::LessEqual || cur == TokenType::GreaterEqual) {
 		advance();
 		parseShift();
 		if (cur == TokenType::Less) {
-			target_bytecode->push_back("LT");
+			target_bytecode->emplace_back("LT");
 		}
 		else if (cur == TokenType::LessEqual) {
-			target_bytecode->push_back("LE");
+			target_bytecode->emplace_back("LE");
 		}
 		else if (cur == TokenType::Greater) {
-			target_bytecode->push_back("GT");
+			target_bytecode->emplace_back("GT");
 		}
-		else if (cur == TokenType::GreaterEqual) {
-			target_bytecode->push_back("GE");
+		else {
+			target_bytecode->emplace_back("GE");
 		}
-		else if(cur == TokenType::Equal){
-			target_bytecode->push_back("EQ");
+
+		cur = current().type;
+	}
+}
+
+void Parser::parseEquals() {
+	parseComparison();
+	TokenType cur = current().type;
+	while (cur == TokenType::Equal || cur == TokenType::NotEqual) {
+		advance();
+		parseComparison();
+		if (cur == TokenType::Equal) {
+			target_bytecode->emplace_back("EQ");
 		}
-		else target_bytecode->push_back("NE");
+		else target_bytecode->emplace_back("NE");
 
 		cur = current().type;
 	}
 }
 
 void Parser::parseBAnd() {
-	parseComparison();
+	parseEquals();
 	while (current().type == TokenType::BAnd) {
 		advance();
-		parseComparison();
-		target_bytecode->push_back("BAND");
+		parseEquals();
+		target_bytecode->emplace_back("BAND");
 	}
 }
 
@@ -448,7 +458,7 @@ void Parser::parseBXor() {
 	while (current().type == TokenType::BXor) {
 		advance();
 		parseBAnd();
-		target_bytecode->push_back("BXOR");
+		target_bytecode->emplace_back("BXOR");
 	}
 }
 
@@ -457,7 +467,7 @@ void Parser::parseBOr() {
 	while (current().type == TokenType::BOr) {
 		advance();
 		parseBXor();
-		target_bytecode->push_back("BOR");
+		target_bytecode->emplace_back("BOR");
 	}
 }
 
@@ -467,11 +477,13 @@ void Parser::parseAnd() {
 		advance();
 
 		std::string and_label = "and_label_" + std::to_string(label_counter++);
-		target_bytecode->push_back("DUP");
+		target_bytecode->emplace_back("DUP");
 		target_bytecode->push_back("JZ " + and_label);
 		parseBOr();
-		target_bytecode->push_back("AND");
+		target_bytecode->emplace_back("AND");
 		target_bytecode->push_back(std::move(and_label) + ':');
+		target_bytecode->emplace_back("NOT");
+		target_bytecode->emplace_back("NOT");
 	}
 }
 
@@ -481,29 +493,29 @@ void Parser::parseOr() {
 		advance();
 
 		std::string or_label = "or_label_" + std::to_string(label_counter++);
-		target_bytecode->push_back("DUP");
+		target_bytecode->emplace_back("DUP");
 		target_bytecode->push_back("JNZ " + or_label);
 		parseAnd();
-		target_bytecode->push_back("OR");
+		target_bytecode->emplace_back("OR");
 		target_bytecode->push_back(std::move(or_label) + ':');
-		target_bytecode->push_back("NOT");
-		target_bytecode->push_back("NOT");
+		target_bytecode->emplace_back("NOT");
+		target_bytecode->emplace_back("NOT");
 	}
 }
 
 void Parser::parseAssign() {
 	if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() &&
 		(token_vec[pos + 1].type == TokenType::Assign ||
-		token_vec[pos + 1].type == TokenType::PlusAssign ||
-		token_vec[pos + 1].type == TokenType::MinusAssign || 
-		token_vec[pos + 1].type == TokenType::StarAssign ||
-		token_vec[pos + 1].type == TokenType::SlashAssign ||
-		token_vec[pos + 1].type == TokenType::PercentAssign ||
-		token_vec[pos + 1].type == TokenType::BAndAssign || 
-		token_vec[pos + 1].type == TokenType::BOrAssign || 
-		token_vec[pos + 1].type == TokenType::BXorAssign ||
-		token_vec[pos + 1].type == TokenType::ShlAssign ||
-		token_vec[pos + 1].type == TokenType::ShrAssign)) {
+			token_vec[pos + 1].type == TokenType::PlusAssign ||
+			token_vec[pos + 1].type == TokenType::MinusAssign ||
+			token_vec[pos + 1].type == TokenType::StarAssign ||
+			token_vec[pos + 1].type == TokenType::SlashAssign ||
+			token_vec[pos + 1].type == TokenType::PercentAssign ||
+			token_vec[pos + 1].type == TokenType::BAndAssign ||
+			token_vec[pos + 1].type == TokenType::BOrAssign ||
+			token_vec[pos + 1].type == TokenType::BXorAssign ||
+			token_vec[pos + 1].type == TokenType::ShlAssign ||
+			token_vec[pos + 1].type == TokenType::ShrAssign)) {
 
 		const std::string& id_name = current().text;
 		advance();
@@ -514,8 +526,8 @@ void Parser::parseAssign() {
 			parseAssign();
 
 			VarInfo var = declare_or_getVar(id_name);
-			target_bytecode->push_back("DUP");
-			
+			target_bytecode->emplace_back("DUP");
+
 			emitStore(var);
 		}
 		else {
@@ -524,7 +536,7 @@ void Parser::parseAssign() {
 
 			parseAssign();
 			target_bytecode->push_back(assignType(op));
-			target_bytecode->push_back("DUP");
+			target_bytecode->emplace_back("DUP");
 
 			emitStore(var);
 		}
@@ -542,7 +554,7 @@ void Parser::parseAssign() {
 
 			advance();
 			parseAssign();
-			target_bytecode->push_back("SET_INDEX");
+			target_bytecode->emplace_back("SET_INDEX");
 		}
 		else if (cur == TokenType::PlusAssign ||
 			cur == TokenType::MinusAssign ||
@@ -552,7 +564,7 @@ void Parser::parseAssign() {
 			cur == TokenType::BAndAssign ||
 			cur == TokenType::BOrAssign ||
 			cur == TokenType::BXorAssign ||
-			cur == TokenType::ShlAssign || 
+			cur == TokenType::ShlAssign ||
 			cur == TokenType::ShrAssign) {
 
 			if (target_bytecode->empty() || target_bytecode->back() != "GET_INDEX") {
@@ -563,7 +575,7 @@ void Parser::parseAssign() {
 			target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
 			parseAssign();
 			target_bytecode->push_back(assignType(cur));
-			target_bytecode->push_back("SET_INDEX");
+			target_bytecode->emplace_back("SET_INDEX");
 		}
 	}
 	else {
@@ -578,7 +590,7 @@ void Parser::parseStatement() {
 		advance();
 		parseAssign();
 		expect(TokenType::Semicolon, "Expected semicolon!");
-		target_bytecode->push_back("PRINT");
+		target_bytecode->emplace_back("PRINT");
 	}
 	else if (cur == TokenType::Return) {
 		if (!in_function) {
@@ -588,7 +600,7 @@ void Parser::parseStatement() {
 		advance();
 		parseAssign();
 		expect(TokenType::Semicolon, "Expected semicolon!");
-		target_bytecode->push_back("RET");
+		target_bytecode->emplace_back("RET");
 	}
 	else if (cur == TokenType::If) {
 		advance();
@@ -596,7 +608,7 @@ void Parser::parseStatement() {
 		parseAssign();
 		expect(TokenType::RParen, "Expected )!");
 
-		target_bytecode->push_back("JZ ");
+		target_bytecode->emplace_back("JZ ");
 		size_t if_else_index = target_bytecode->size() - 1;
 		std::string if_number_to_str = std::to_string(if_counter++);
 
@@ -609,7 +621,7 @@ void Parser::parseStatement() {
 		bool find_else = false;
 		bool find_else_if = false;
 		if (current().type == TokenType::Else && pos + 1 < token_vec.size() &&
-			token_vec[pos + 1].type == TokenType::If)  {
+			token_vec[pos + 1].type == TokenType::If) {
 			advance();
 
 			find_else_if = true;
@@ -642,22 +654,25 @@ void Parser::parseStatement() {
 					token_vec[pos + 1].type == TokenType::If) {
 					advance();
 				}
+				else {
+					break;
+				}
 			}
 		}
 		if (current().type == TokenType::Else) {
 			advance();
 
 			find_else = true;
-			
-			if(!find_else_if) (*target_bytecode)[if_else_index] += ("else_" + if_number_to_str);
+
+			if (!find_else_if) (*target_bytecode)[if_else_index] += ("else_" + if_number_to_str);
 
 			target_bytecode->push_back("else_" + if_number_to_str + ':');
 			expect(TokenType::LBrace, "Expected {!");
 			parseBlock();
 			expect(TokenType::RBrace, "Expected }!");
 		}
-		
-		if(!find_else && !find_else_if) (*target_bytecode)[if_else_index] += ("end_if_" + if_number_to_str);
+
+		if (!find_else && !find_else_if) (*target_bytecode)[if_else_index] += ("end_if_" + if_number_to_str);
 
 		target_bytecode->push_back("end_if_" + std::move(if_number_to_str) + ':');
 	}
@@ -697,7 +712,7 @@ void Parser::parseStatement() {
 		expect(TokenType::LParen, "Expected (!");
 		if (current().type != TokenType::Semicolon) {
 			parseAssign();
-			target_bytecode->push_back("POP");
+			target_bytecode->emplace_back("POP");
 		}
 		expect(TokenType::Semicolon, "Expected semicolon!");
 
@@ -714,7 +729,7 @@ void Parser::parseStatement() {
 		target_bytecode->push_back(start_label + ':');
 		if (current().type != TokenType::RParen) {
 			parseAssign();
-			target_bytecode->push_back("POP");
+			target_bytecode->emplace_back("POP");
 		}
 		expect(TokenType::RParen, "Expected )!");
 		target_bytecode = copy_ptr;
@@ -731,7 +746,7 @@ void Parser::parseStatement() {
 	}
 	else if (cur == TokenType::Break) {
 		if (loop_stack.empty()) {
-			throw std::runtime_error("Break outside of while!");
+			throw std::runtime_error("Break outside of the loop!");
 		}
 
 		advance();
@@ -740,7 +755,7 @@ void Parser::parseStatement() {
 	}
 	else if (cur == TokenType::Continue) {
 		if (loop_stack.empty()) {
-			throw std::runtime_error("Continue outside of while!");
+			throw std::runtime_error("Continue outside of the loop!");
 		}
 
 		advance();
@@ -750,7 +765,7 @@ void Parser::parseStatement() {
 	else {
 		parseAssign();
 		expect(TokenType::Semicolon, "Expected semicolon!");
-		target_bytecode->push_back("POP");
+		target_bytecode->emplace_back("POP");
 	}
 }
 
@@ -791,6 +806,7 @@ void Parser::collectFunctions() {
 
 			func_table.emplace(func_name, FuncInfo{ params_counter });
 			param_names.clear();
+			continue;
 		}
 		advance();
 	}
@@ -818,8 +834,8 @@ void Parser::parseFunctionDecl() {
 	expect(TokenType::RParen, "Expected )!");
 
 	size_t counter_index = target_bytecode->size();
-	target_bytecode->push_back("PUSH 0");
-	target_bytecode->push_back("ENTER");
+	target_bytecode->emplace_back("PUSH 0");
+	target_bytecode->emplace_back("ENTER");
 
 	for (size_t i = params_size; i > 0; i--) {
 		emitStore(VarInfo{ i - 1,true });
@@ -828,12 +844,12 @@ void Parser::parseFunctionDecl() {
 	expect(TokenType::LBrace, "Expected {!");
 	parseBlock();
 	expect(TokenType::RBrace, "Expected }!");
-	(*target_bytecode)[counter_index] = "PUSH " + 
+	(*target_bytecode)[counter_index] = "PUSH " +
 		std::to_string(next_free_local_address);
 
 	if (target_bytecode->empty() || target_bytecode->back() != "RET") {
-		target_bytecode->push_back("PUSH 0");
-		target_bytecode->push_back("RET");
+		target_bytecode->emplace_back("PUSH 0");
+		target_bytecode->emplace_back("RET");
 	}
 	target_bytecode = &main_bytecode;
 
@@ -850,12 +866,12 @@ void Parser::parse() {
 		else parseStatement();
 	}
 
-	main_bytecode.push_back("HALT");
+	main_bytecode.emplace_back("HALT");
 	final_bytecode = std::move(main_bytecode);
 	final_bytecode.insert(final_bytecode.end(), func_bytecode.begin(), func_bytecode.end());
 }
 
-const std::vector<std::string>& Parser::getBytecode() const{
+const std::vector<std::string>& Parser::getBytecode() const {
 	return final_bytecode;
 }
 

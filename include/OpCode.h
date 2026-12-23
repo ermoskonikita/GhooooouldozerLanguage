@@ -4,6 +4,7 @@
 
 inline constexpr size_t MAX_ARRAY_SIZE = 10'000'000;
 inline constexpr size_t MAX_STRING_SIZE = 10'000'000;
+inline constexpr size_t MAX_HEAP_SIZE = 10'000'000;
 
 enum class OpCode : uint8_t {
 	// Stack manipulation & Literals
