@@ -1,0 +1,97 @@
+// Structs can be referenced in functions before their declaration (forward reference)
+func make_point(px, py) {
+	return Point {
+		x = px;
+		y = py;
+	};
+}
+
+func move_point(pt, dx, dy) {
+	pt.x += dx;
+	pt.y += dy;
+}
+
+// Top-level struct declarations (no types, no methods, no duplicate fields, no ';' after '}')
+// Type names cannot collide with variables, functions, or parameters
+struct Point {
+	x;
+	y;
+}
+
+struct Empty {}
+
+struct Node {
+	val;
+	next;
+}
+
+struct Container {
+	id;
+	items;
+}
+
+// Initialization via { field = expr; } (no constructors, any field order, omitted fields default to 0)
+p1 = Point {
+	x = 10;
+	y = 20;
+};
+p2 = Point { y = 40; x = 30; };     // Point{x: 30; y: 40} (prints in declaration order)
+p3 = Point { x = 7; };              // Point{x: 7; y: 0}
+p4 = Point{};                       // Point{x: 0; y: 0}
+e = Empty{};                        // Empty{}
+p5 = make_point(3, 4);              // Point{x: 3; y: 4}
+tmp_x = Point { x = 99; }.x;        // 99 (read-only access on a temporary literal)
+
+// Field access, assignment, compound ops, and increment / decrement
+// Assignment target must start with a variable name (not Point{}.x = 2; or make_point(1, 2).x = 2;)
+p1.x = 15;                          // 15
+p1.y += 5;                          // 25
+p1.x = p3.x = 100;                  // p1.x = 100, p3.x = 100
+inc_pre = ++p1.x;                   // 101 (returns the new value)
+inc_post = p1.x++;                  // 101 (p1.x becomes 102)
+dec_pre = --p1.x;                   // 101
+dec_post = p1.x--;                  // 101 (p1.x becomes 100)
+
+// Fields are dynamically typed and can store any Value type
+p4.x = "hello";
+p4.y = [1, 2, 3];                   // Point{x: hello; y: [1, 2, 3]}
+
+// Postfix chains with arrays of structs
+pts = [Point { x = 1; y = 2; }, Point { x = 3; y = 4; }];
+pts[1].y += 10;                     // 14
+pts[0].x++;                         // pts[0].x becomes 2
+
+// Reference semantics and shallow copying via copy()
+alias = p5;
+move_point(alias, 10, -2);          // Also modifies p5 -> Point{x: 13; y: 2}
+
+c1 = Container {
+	id = 1;
+	items = [10, 20];
+};
+c2 = copy(c1);                      // Independent shallow copy on the heap
+c2.id = 2;                          // Does not modify c1.id (still 1)
+c2.items.push_back(30);             // Mutates the shared array in both c1 and c2
+
+// Equality (by reference, not content), truthiness, and length
+same_ref = (p5 == alias);           // 1
+diff_inst = (p5 == Point { x = 13; y = 2; }); // 0
+diff_copy = (c1 == c2);             // 0
+same_field = (c1.items == c2.items); // 1
+cmp_other = (p5 != 0);              // 1 (struct vs non-struct is always unequal)
+is_true = bool(e);                  // 1 (struct instances are always truthy)
+len_val = length(c1);               // 1 (length() always returns 1 for structs)
+
+// Printing format and cyclic structs (cycles are printed as {...}, max depth 100)
+print p1;                           // Point{x: 100; y: 25}
+print "\n";
+
+n1 = Node { val = 1; };
+n2 = Node { val = 2; };
+n1.next = n2;
+n2.next = n1;
+print n1;                           // Node{val: 1; next: Node{val: 2; next: {...}}}
+print "\n";
+
+// Unsupported: <, <=, >, >=, arithmetic, bitwise ops, unary '-', '++'/'--' on object,
+// indexing (s[0]), methods (s.size()), casts except bool(s), field reinit, unknown fields

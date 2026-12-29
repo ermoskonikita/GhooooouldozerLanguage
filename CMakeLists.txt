@@ -22,6 +22,7 @@ set(HEADERS
     include/Token.h
     include/Virtual_Machine.h
     include/MethodID.h
+    include/TypeInfo.h
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})

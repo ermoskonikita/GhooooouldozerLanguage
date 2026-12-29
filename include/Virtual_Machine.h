@@ -4,6 +4,7 @@
 #include <deque>
 #include <string>
 #include <variant>
+#include "TypeInfo.h"
 
 enum class MethodID : uint16_t;
 
@@ -14,7 +15,13 @@ struct ObjectRef {
 };
 
 using Value = std::variant<int32_t, double, char, ObjectRef>;
-using HeapObject = std::variant<std::string, std::deque<Value>>;
+
+struct Instance {
+	uint16_t type_id;
+	std::vector<Value> fields;
+};
+
+using HeapObject = std::variant<std::string, std::deque<Value>,Instance>;
 
 struct CallFrame {
 	size_t return_ip;
@@ -31,6 +38,9 @@ private:
 	std::vector<Value> variables;
 	std::vector<Value> locals_stack;
 	std::vector<HeapObject> heap;
+
+	const std::vector<std::string>& fieldNames;
+	const std::vector<TypeInfo>& typeInfos;
 
 	size_t ip = 0;
 	size_t fp = 0;
@@ -57,9 +67,11 @@ private:
 	bool try_container_method(const Container& cont, MethodID method, size_t receiver_idx, uint8_t argc);
 	ObjectRef alloc_string(std::string str);
 	ObjectRef alloc_array(std::deque<Value> arr);
+	ObjectRef alloc_instance(uint16_t type_id);
+	size_t resolve_field_slot(const Instance& ins, int32_t field_id) const;
 	HeapObject& get_heap_obj(ObjectRef ref);
 	const HeapObject& get_heap_obj(ObjectRef ref) const;
 public:
-	Virtual_Machine(std::vector<uint8_t> bc);
+	Virtual_Machine(std::vector<uint8_t> bc, const std::vector<std::string>& fieldNames,const std::vector<TypeInfo>& typeInfos);
 	void run();
 };

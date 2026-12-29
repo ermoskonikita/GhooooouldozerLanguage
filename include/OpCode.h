@@ -88,6 +88,11 @@ enum class OpCode : uint8_t {
 	// Methods
 	CALL_METHOD = 0x39,
 
+	//Objects
+	NEW_OBJ = 0x3A,
+	GET_FIELD = 0x3B,
+	SET_FIELD = 0x3C,
+
 	// System
 	HALT = 0xFF
 };

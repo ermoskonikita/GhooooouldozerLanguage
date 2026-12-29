@@ -18,6 +18,7 @@ static const std::unordered_map<std::string_view, OpCode> SimpleOps = {
 		{ "LOAD", OpCode::LOAD },{ "STORE", OpCode::STORE },
 		{ "LOAD_LOCAL", OpCode::LOAD_LOCAL },{ "STORE_LOCAL", OpCode::STORE_LOCAL },
 		{ "GET_INDEX", OpCode::GET_INDEX },{ "SET_INDEX", OpCode::SET_INDEX },
+		{ "GET_FIELD", OpCode::GET_FIELD },{ "SET_FIELD", OpCode::SET_FIELD },
 		{ "TO_INT", OpCode::TO_INT },{ "TO_DOUBLE", OpCode::TO_DOUBLE },{ "TO_CHAR", OpCode::TO_CHAR },
 		{ "TO_STR", OpCode::TO_STR },{ "TO_BOOL", OpCode::TO_BOOL },
 		{ "SWAP", OpCode::SWAP },{ "SWAP3", OpCode::SWAP3 },{ "HALT", OpCode::HALT }
@@ -74,7 +75,7 @@ void Assembler::PushDoubleArg(std::vector<uint8_t>& bytecode, size_t& i) {
 	uint64_t bits = 0;
 	std::memcpy(&bits, &arg, sizeof(uint64_t));
 
-	for (int k = 0; k <= 7; k++) {
+	for (int k = 0; k < 8; k++) {
 		bytecode.push_back(static_cast<uint8_t>(bits));
 		bits >>= 8;
 	}
@@ -107,7 +108,7 @@ void Assembler::PushStr(std::vector<uint8_t>& bytecode, size_t& i, size_t& posit
 
 	position += raw_len;
 	uint32_t len = static_cast<uint32_t>(raw_len);
-	for (int k = 0; k <= 3; k++) {
+	for (int k = 0; k < 4; k++) {
 		bytecode.push_back(static_cast<uint8_t>(len));
 		len >>= 8;
 	}
@@ -227,6 +228,10 @@ std::vector<uint8_t> Assembler::Compile() {
 			position += 4;
 			i += 2;
 		}
+		else if (str == "NEW_OBJ") {
+			position += 3;
+			i++;
+		}
 		else if (auto it = SimpleOps.find(op_vector[i]); it != SimpleOps.end()) position++;
 		else if (!op_vector[i].empty() && op_vector[i].back() == ':') {
 			std::string c{ op_vector[i].begin(),op_vector[i].end() - 1 };
@@ -291,7 +296,6 @@ std::vector<uint8_t> Assembler::Compile() {
 			if (++i == size) {
 				throw std::runtime_error("Assembler: Fatal error!");
 			}
-			position += 4;
 
 			bytecode.push_back(static_cast<uint8_t>(OpCode::CALL_METHOD));
 			PushUint16Arg(bytecode, i);
@@ -300,6 +304,7 @@ std::vector<uint8_t> Assembler::Compile() {
 				throw std::runtime_error("Assembler: Fatal error!");
 			}
 			PushUint8Arg(bytecode, i);
+			position += 4;
 		}
 		else if (str == "JMP") {
 			if (++i == size) {
@@ -349,6 +354,15 @@ std::vector<uint8_t> Assembler::Compile() {
 			else {
 				throw std::runtime_error("Assembler: Fatal error! Undeclared function!");
 			}
+		}
+		else if (str == "NEW_OBJ"){
+			if (++i == size) {
+				throw std::runtime_error("Assembler: Fatal error!");
+			}
+
+			bytecode.push_back(static_cast<uint8_t>(OpCode::NEW_OBJ));
+			PushUint16Arg(bytecode, i);
+			position += 3;
 		}
 		else if (auto it = SimpleOps.find(op_vector[i]); it != SimpleOps.end()) {
 			bytecode.push_back(static_cast<uint8_t>(it->second));

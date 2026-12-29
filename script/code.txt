@@ -1,251 +1,160 @@
-passed = 0;
-failed = 0;
-hits = 0;
+nl = char(10);
 
-func check(name, actual, expected) {
-    if (actual == expected) {
-        passed++;
-        print "[OK] " + name + "\n";
-    }
-    else {
-        failed++;
-        print "[FAIL] " + name + " | got: ";
-        print actual;
-        print " | expected: ";
-        print expected;
-        print "\n";
-    }
-}
+p_fwd = makePoint(3, 4);
+print "T1:";
+print p_fwd;
+print ",";
+print makePoint(10, 20).y;
+print nl;
 
-func bump() {
-    hits++;
-    return 1;
-}
+e = Empty{};
+print "T2:";
+print e;
+print nl;
 
-func test_if_no_else(a, b, c) {
-    out = "";
-    if (a) {
-        out = out + "A";
-    }
-    else if (b) {
-        out = out + "B";
-    }
-    if (c) {
-        out = out + "C";
-    }
-    return out;
-}
+p_def = Point{};
+p_part = Point{ x = 7; };
+p_rev = Point{ y = 9; x = 8; };
+print "T3:";
+print p_def;
+print ",";
+print p_part;
+print ",";
+print p_rev;
+print nl;
 
-func test_if_with_else(a, b, c) {
-    out = "";
-    if (a) {
-        out = out + "A";
-    }
-    else if (b) {
-        out = out + "B";
-    }
-    else {
-        out = out + "E";
-    }
-    if (c) {
-        out = out + "C";
-    }
-    else {
-        out = out + "D";
-    }
-    return out;
-}
+a = A{ x = 1; y = 2; };
+b = B{ y = 100; x = 200; };
+print "T4:";
+print a.x;
+print ",";
+print a.y;
+print ",";
+print b.y;
+print ",";
+print b.x;
+print ",";
+print b;
+print nl;
 
-print "=== STRING METHODS ===\n";
-s = "hello world";
-check("str size", s.size(), 11);
-check("str empty false", s.empty(), 0);
-check("str front", s.front(), 'h');
-check("str front code", s.front() == 104, 1);
-check("str back", s.back(), 'd');
-check("str find word", s.find("world"), 6);
-check("str find char", s.find('o'), 4);
-check("str find empty", s.find(""), 0);
-check("str find miss", s.find("xyz"), -1);
+b.y = 111;
+b.x += 22;
+print "T5:";
+print b.y;
+print ",";
+print b.x;
+print ",";
+print b.x++;
+print ",";
+print b.x;
+print ",";
+print ++b.x;
+print ",";
+print b.x;
+print ",";
+print b.y--;
+print ",";
+print --b.y;
+print nl;
 
-check("empty str size", "".size(), 0);
-check("empty str empty", "".empty(), 1);
-check("empty str find empty", "".find(""), 0);
-check("empty str find miss", "".find("a"), -1);
+p_ref = a;
+p_ref.x = 55;
+print "T6:";
+print a.x;
+print ",";
+print a == p_ref;
+print ",";
+print a == Point{ x = 55; y = 2; };
+print nl;
 
-check("expr str size", ("ab" + "cd").size(), 4);
-check("cast str size", string(12345).size(), 5);
-check("copy str find", copy("abc").find("c"), 2);
+pts = [Point{ x = 1; y = 2; }, Point{ x = 3; y = 4; }];
+pts.push_back(Point{ x = 5; y = 6; });
+pts[1].x += 10;
+print "T7:";
+print pts[0].x;
+print ",";
+print pts[1].x;
+print ",";
+print pts[2].y;
+print ",";
+print pts.size();
+print ",";
+print pts[2].x++;
+print ",";
+print ++pts[2].x;
+print nl;
 
-s_nul = "ab" + '\0' + "cd";
-check("str with nul size", s_nul.size(), 5);
-check("str find nul", s_nul.find('\0'), 2);
+box = Box{ items = [10, 20]; label = "hi"; };
+box.items.push_back(30);
+box.items[0] = box.items[0] + 5;
+print "T8:";
+print box.label;
+print ",";
+print box.items.size();
+print ",";
+print box.items[0];
+print ",";
+print box;
+print nl;
 
-s2 = "abc";
-s2[0] = 'A';
-check("str set_index", s2, "Abc");
-check("str postfix inc", s2[2]++, 'c');
-check("str prefix inc", ++s2[2], 'e');
-check("str after inc", s2, "Abe");
+n1 = Node{ val = 1; next = 0; };
+n2 = Node{ val = 2; next = Node{ val = 3; next = 0; }; };
+n1.next = n2;
+print "T9:";
+print n1.next.next.val;
+n2.next.next = n1;
+print ",";
+print n1;
+print nl;
 
-s3 = copy(s2);
-s3[0] = 'X';
-check("str copy orig", s2, "Abe");
-check("str copy mod", s3, "Xbe");
-
-s4 = "abc";
-check("str lt", s4 < "abd", 1);
-check("str len lt", "ab" < "abc", 1);
-check("str self le", s4 <= s4, 1);
-check("str self ge", s4 >= s4, 1);
-check("str self lt", s4 < s4, 0);
-check("str self gt", s4 > s4, 0);
-
-print "\n=== ARRAY METHODS & CHAINING ===\n";
-a = [];
-check("arr empty init", a.empty(), 1);
-check("arr size init", a.size(), 0);
-
-a.push_back(10).push_back(20).push_front(5);
-check("arr chain size", a.size(), 3);
-check("arr empty false", a.empty(), 0);
-check("arr front", a.front(), 5);
-check("arr back", a.back(), 20);
-
-a.insert(0, 1).insert(2, 7).insert(a.size(), 30);
-check("arr insert front", a[0], 1);
-check("arr insert mid", a[2], 7);
-check("arr insert end", a[5], 30);
-check("arr insert size", a.size(), 6);
-
-check("arr erase mid", a.erase(2), 7);
-check("arr pop_front", a.pop_front(), 1);
-check("arr pop_back", a.pop_back(), 30);
-check("arr after pops size", a.size(), 3);
-
-a.resize(5);
-check("arr resize grow size", a.size(), 5);
-check("arr resize grow fill", a[4], 0);
-a.resize(2);
-check("arr resize shrink size", a.size(), 2);
-check("arr resize shrink back", a.back(), 10);
-
-check("arr clear chain", a.clear().push_back(42).front(), 42);
-check("arr after clear chain", a.size(), 1);
-a.clear();
-check("arr clear size", a.size(), 0);
-check("arr clear empty", a.empty(), 1);
-
-f = [10, 2.5, 'A', "hi", 0];
-check("arr find int as dbl", f.find(10.0), 0);
-check("arr find dbl", f.find(2.5), 1);
-check("arr find char as int", f.find(65), 2);
-check("arr find str literal", f.find("hi"), 3);
-check("arr find str concat", f.find("h" + "i"), 3);
-check("arr find miss", f.find(999), -1);
-
-sub = [1, 2];
-alias = sub;
-alias.push_back(3);
-check("arr alias size", sub.size(), 3);
-check("arr alias eq", sub == alias, 1);
-
-cloned = copy(sub);
-cloned.push_back(4);
-check("arr copy orig size", sub.size(), 3);
-check("arr copy mod size", cloned.size(), 4);
-check("arr copy neq", sub == cloned, 0);
-
-nested = [sub];
-check("nested find same ref", nested.find(sub), 0);
-check("nested find diff lit", nested.find([1, 2, 3]), -1);
-check("nested find copy", nested.find(copy(sub)), -1);
-nested[0].push_back(99);
-check("nested mutate ref", sub.back(), 99);
-
-s_arr = ["hi", "ok"];
-check("arr elem str size", s_arr[0].size(), 2);
-check("arr elem str find", s_arr[1].find('k'), 1);
-
-print "\n=== EQUALITY PRECEDENCE ===\n";
-check("lt eq lt", 1 < 2 == 2 < 1, 0);
-check("lt ne lt", 1 < 2 != 2 < 1, 1);
-check("eq vs lt 1", 0 == 0 < 2, 0);
-check("eq vs lt 2", 1 == 1 < 2, 1);
-check("gt eq gt", 2 > 1 == 3 > 2, 1);
-check("bor vs eq", 1 | 2 == 2, 1);
-check("eq vs band", 1 == 0 & 0, 0);
-
-print "\n=== SHORT-CIRCUIT & NORMALIZATION ===\n";
-check("and empty str type", ("" && 1) % 2, 0);
-check("and empty str add", ("" && 1) + 1, 1);
-check("and empty arr type", ([] && 1) % 2, 0);
-check("and empty arr add", ([] && 1) + 1, 1);
-check("and zero dbl type", (0.0 && 1) % 2, 0);
-check("and null char type", ('\0' && 1) % 2, 0);
-check("and truthy str", ("hi" && 5) % 2, 1);
-check("and truthy arr", ([1] && 5) % 2, 1);
-check("and chain", ("" && 1 && 1) % 2, 0);
-
-check("or truthy str type", ("hi" || 0) % 2, 1);
-check("or truthy str add", ("hi" || 0) + 1, 2);
-check("or truthy arr type", ([1] || 0) % 2, 1);
-check("or falsy str type", ("" || 0) % 2, 0);
-check("or falsy arr type", ([] || 0) % 2, 0);
-check("or truthy dbl type", (2.5 || 0) % 2, 1);
-check("or null char type", ('\0' || 'a') % 2, 1);
-
-0 && bump();
-"" && bump();
-[] && bump();
-check("and skips rhs", hits, 0);
-1 && bump();
-check("and runs rhs", hits, 1);
-1 || bump();
-"x" || bump();
-[0] || bump();
-check("or skips rhs", hits, 1);
-0 || bump();
-check("or runs rhs", hits, 2);
-
-0 && (1 / 0);
-1 || (1 / 0);
-check("no div0 short-circuit", 1, 1);
-
-print "\n=== ELSE IF & LOOPS ===\n";
-check("no_else a+c", test_if_no_else(1, 0, 1), "AC");
-check("no_else b+c", test_if_no_else(0, 1, 1), "BC");
-check("no_else c", test_if_no_else(0, 0, 1), "C");
-check("with_else a+c", test_if_with_else(1, 0, 1), "AC");
-check("with_else b", test_if_with_else(0, 1, 0), "BD");
-check("with_else e+c", test_if_with_else(0, 0, 1), "EC");
-check("with_else e", test_if_with_else(0, 0, 0), "ED");
+print "T10:";
+print Point{ x = 42; y = 99; }.x;
+print ",";
+print Point{ x = 42; y = 99; }.y--;
+print ",";
+print sumPoints(a, b);
+print nl;
 
 sum = 0;
-for (i = 0; i < 6; i++) {
-    if (i == 2) {
-        continue;
-    }
-    if (i == 5) {
-        break;
-    }
-    sum += i;
+for (i = 0; i < pts.size(); ++i) {
+    sum += pts[i].x;
 }
-check("for continue+break", sum, 8);
+print "T11:";
+print sum;
+print nl;
 
-print "\n=== CYCLIC PRINT (visual check) ===\n";
-cyc = [1, 2];
-cyc.push_back(cyc);
-print "expected [1, 2, [...]] -> ";
-print cyc;
-print "\n";
+struct Empty {
+}
 
-x = [];
-y = [x];
-x.push_back(y);
-print "expected [[[...]]] -> ";
-print x;
-print "\n";
+struct Point {
+    x;
+    y;
+}
 
-print "\n=== RESULT ===\n";
-print "Passed: " + passed + ", Failed: " + failed + "\n";
+struct A {
+    x;
+    y;
+}
+
+struct B {
+    y;
+    x;
+}
+
+struct Box {
+    items;
+    label;
+}
+
+struct Node {
+    val;
+    next;
+}
+
+func makePoint(px, py) {
+    return Point{ x = px; y = py; };
+}
+
+func sumPoints(p1, p2) {
+    return p1.x + p1.y + p2.x + p2.y;
+}

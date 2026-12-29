@@ -12,6 +12,7 @@ static const std::unordered_map<std::string_view, TokenType> keywords = {
 	{ "char", TokenType::CharCast },
 	{ "string", TokenType::StringCast },
 	{ "bool", TokenType::BoolCast },
+	{ "struct", TokenType::Struct },
 	{ "length", TokenType::Length },
 	{ "copy", TokenType::Copy },
 	{ "func", TokenType::Func },

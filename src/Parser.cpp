@@ -1,8 +1,8 @@
 #include "Parser.h"
-#include <stdexcept>
-#include <iostream>
-#include <unordered_set>
 #include "MethodID.h"
+#include <stdexcept>
+#include <unordered_set>
+#include <string_view>
 
 static uint16_t resolveMethodID(std::string_view name) {
 	static const std::unordered_map<std::string_view, MethodID> methods = {
@@ -52,6 +52,13 @@ VarInfo Parser::getVar(const std::string& str) {
 }
 
 VarInfo Parser::declare_or_getVar(const std::string& str) {
+	if (func_table.count(str)) {
+		throw std::runtime_error("Name '" + str + "' is already used by a function!");
+	}
+	if (type_table.count(str)) {
+		throw std::runtime_error("Name '" + str + "' is already used by a type!");
+	}
+
 	auto global_it = symbol_table.find(str);
 
 	if (in_function) {
@@ -93,8 +100,21 @@ void Parser::emitStore(const VarInfo& var) {
 	else target_bytecode->emplace_back("STORE");
 }
 
-bool Parser::parsePostfixChain() {
-	bool last_was_index = false;
+uint16_t Parser::internField(const std::string& name) {
+	if (auto it = field_name_ids.find(name); it != field_name_ids.end()) {
+		return it->second;
+	}
+	if (field_names.size() >= static_cast<size_t>(UINT16_MAX)) {
+		throw std::runtime_error("Field names limit exceeded!");
+	}
+	uint16_t index = static_cast<uint16_t>(field_name_ids.size());
+	field_name_ids.emplace(name, index);
+	field_names.push_back(name);
+	return index;
+}
+
+PostfixKind Parser::parsePostfixChain() {
+	PostfixKind p_kind = PostfixKind::Method;
 
 	TokenType cur = current().type;
 	while (cur == TokenType::LBracket || cur == TokenType::Dot) {
@@ -104,41 +124,50 @@ bool Parser::parsePostfixChain() {
 			expect(TokenType::RBracket, "Expected ]!");
 			target_bytecode->emplace_back("GET_INDEX");
 
-			last_was_index = true;
+			p_kind = PostfixKind::Index;
 		}
 		else {
-			const std::string& method_name = current().text;
-			expect(TokenType::Identifier, "Expected name of method!");
-			expect(TokenType::LParen, "Expected (!");
-			uint8_t params_counter = 0;
-			while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
-				parseAssign();
+			const std::string& identifier_name = current().text;
+			expect(TokenType::Identifier, "Expected field name or name of method!");
+			if (current().type == TokenType::LParen) {
+				advance();
+				uint8_t params_counter = 0;
+				while (pos < token_vec.size() && token_vec[pos].type != TokenType::RParen) {
+					parseAssign();
 
-				if (params_counter < UINT8_MAX) {
-					params_counter++;
-				}
-				else {
-					throw std::runtime_error("Number of params limit exceeded(<256)!");
-				}
-				if (pos < token_vec.size() &&
-					token_vec[pos].type == TokenType::Comma) {
-					advance();
-					if (current().type == TokenType::RParen) {
-						throw std::runtime_error("Expected expression or identifier after comma!");
+					if (params_counter < UINT8_MAX) {
+						params_counter++;
 					}
+					else {
+						throw std::runtime_error("Number of params limit exceeded(<256)!");
+					}
+					if (pos < token_vec.size() &&
+						token_vec[pos].type == TokenType::Comma) {
+						advance();
+						if (current().type == TokenType::RParen) {
+							throw std::runtime_error("Expected expression or identifier after comma!");
+						}
+					}
+					else break;
 				}
-				else break;
-			}
-			expect(TokenType::RParen, "Expected )!");
-			target_bytecode->push_back("CALL_METHOD " + std::to_string(resolveMethodID(method_name))
-				+ ' ' + std::to_string(params_counter));
+				expect(TokenType::RParen, "Expected )!");
+				target_bytecode->push_back("CALL_METHOD " + std::to_string(resolveMethodID(identifier_name))
+					+ ' ' + std::to_string(params_counter));
 
-			last_was_index = false;
+				p_kind = PostfixKind::Method;
+			}
+			else {
+				uint16_t field_id = internField(identifier_name);
+				target_bytecode->emplace_back("PUSH " + std::to_string(field_id));
+				target_bytecode->emplace_back("GET_FIELD");
+
+				p_kind = PostfixKind::Field;
+			}
 		}
 		cur = current().type;
 	}
 
-	return last_was_index;
+	return p_kind;
 }
 
 void Parser::parseFactor() {
@@ -211,7 +240,7 @@ void Parser::parseFactor() {
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
 
 		if (pos + 2 < token_vec.size() && token_vec[pos + 1].type == TokenType::Identifier
-			&& token_vec[pos + 2].type != TokenType::LParen) {
+			&& token_vec[pos + 2].type != TokenType::LParen && token_vec[pos + 2].type != TokenType::LBrace) {
 
 			advance();
 			const std::string& id_name = current().text;
@@ -227,13 +256,13 @@ void Parser::parseFactor() {
 				emitStore(var);
 			}
 			else {
-				if (!parsePostfixChain()) {
+				PostfixKind p_kind = parsePostfixChain();
+				if (p_kind == PostfixKind::Method) {
 					throw std::runtime_error("Lvalue required as increment/decrement operand!");
 				}
 				target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
-
 				target_bytecode->emplace_back(cur == TokenType::PlusPlus ? "INC" : "DEC");
-				target_bytecode->emplace_back("SET_INDEX");
+				target_bytecode->emplace_back(p_kind == PostfixKind::Index ? "SET_INDEX" : "SET_FIELD");
 			}
 		}
 		else if (pos + 2 >= token_vec.size()) throw std::runtime_error("Expected expression or semicolon!");
@@ -269,15 +298,47 @@ void Parser::parseFactor() {
 
 		TokenType cur_in_id = current().type;
 
-		if (cur_in_id == TokenType::LParen) {
+		if (cur_in_id == TokenType::LBrace) {
+			advance();
+			auto type_it = type_table.find(id_name);
+			if (type_it == type_table.end()) {
+				throw std::runtime_error("Undeclared type: " + id_name + '!');
+			}
+			target_bytecode->emplace_back("NEW_OBJ " + std::to_string(type_it->second));
 
-			auto it = func_table.find(id_name);
-			if (it == func_table.end()) {
+			std::unordered_set<uint16_t> type_fields;
+			while (current().type != TokenType::RBrace && current().type != TokenType::End) {
+				const std::string& field_name = current().text;
+				expect(TokenType::Identifier, "Expected field initialization!");
+				expect(TokenType::Assign, "Expected assign!");
+
+				auto global_field_it = field_name_ids.find(field_name);
+				if (global_field_it == field_name_ids.end() || !type_infos[type_it->second].name_to_slots.count(global_field_it->second)) {
+					throw std::runtime_error("Type " + id_name + " does not have field " + field_name);
+				}
+
+				if (!type_fields.insert(global_field_it->second).second) {
+					throw std::runtime_error("Field reinitialization!");
+				}
+
+				target_bytecode->emplace_back("DUP");
+
+				target_bytecode->emplace_back("PUSH " + std::to_string(global_field_it->second));
+				parseAssign();
+				target_bytecode->emplace_back("SET_FIELD");
+				target_bytecode->emplace_back("POP");
+				expect(TokenType::Semicolon, "Expected semicolon!");
+			}
+			expect(TokenType::RBrace, "Expected }!");
+		}
+		else if (cur_in_id == TokenType::LParen) {
+			advance();
+			auto func_it = func_table.find(id_name);
+			if (func_it == func_table.end()) {
 				throw std::runtime_error("Undeclared function!");
 			}
-			advance();
 
-			size_t params_size = it->second.params_counter;
+			size_t params_size = func_it->second.params_counter;
 			for (size_t i = 0; i < params_size; i++) {
 				parseAssign();
 				if (i + 1 < params_size) expect(TokenType::Comma, "Expected comma!");
@@ -329,11 +390,11 @@ void Parser::parseFactor() {
 	else throw std::runtime_error("Expected expression or number!");
 
 	if (current().type == TokenType::LBracket || current().type == TokenType::Dot) {
-		bool last_was_index = parsePostfixChain();
+		PostfixKind p_kind = parsePostfixChain();
 
 		TokenType cur_inc_dec = current().type;
 		if (cur_inc_dec == TokenType::PlusPlus || cur_inc_dec == TokenType::MinusMinus) {
-			if (!last_was_index) {
+			if (p_kind == PostfixKind::Method) {
 				throw std::runtime_error("Lvalue required as increment/decrement operand!");
 			}
 
@@ -341,9 +402,9 @@ void Parser::parseFactor() {
 			target_bytecode->emplace_back("SWAP3");
 			target_bytecode->emplace_back("SWAP");
 			target_bytecode->emplace_back("DUP2");
-			target_bytecode->emplace_back("GET_INDEX");
+			target_bytecode->emplace_back(p_kind == PostfixKind::Index ? "GET_INDEX" : "GET_FIELD");
 			target_bytecode->emplace_back(cur_inc_dec == TokenType::PlusPlus ? "INC" : "DEC");
-			target_bytecode->emplace_back("SET_INDEX");
+			target_bytecode->emplace_back(p_kind == PostfixKind::Index ? "SET_INDEX" : "SET_FIELD");
 			target_bytecode->emplace_back("POP");
 
 			advance();
@@ -547,14 +608,25 @@ void Parser::parseAssign() {
 
 		TokenType cur = current().type;
 		if (cur == TokenType::Assign) {
-			if (target_bytecode->empty() || target_bytecode->back() != "GET_INDEX") {
+			if (target_bytecode->empty()) {
+				throw std::runtime_error("Lvalue required as left operand of assignment!");
+			}
+
+			const char* op_str;
+			if (target_bytecode->back() == "GET_INDEX") {
+				op_str = "SET_INDEX";
+			}
+			else if (target_bytecode->back() == "GET_FIELD") {
+				op_str = "SET_FIELD";
+			}
+			else {
 				throw std::runtime_error("Lvalue required as left operand of assignment!");
 			}
 			target_bytecode->pop_back();
 
 			advance();
 			parseAssign();
-			target_bytecode->emplace_back("SET_INDEX");
+			target_bytecode->emplace_back(op_str);
 		}
 		else if (cur == TokenType::PlusAssign ||
 			cur == TokenType::MinusAssign ||
@@ -567,7 +639,18 @@ void Parser::parseAssign() {
 			cur == TokenType::ShlAssign ||
 			cur == TokenType::ShrAssign) {
 
-			if (target_bytecode->empty() || target_bytecode->back() != "GET_INDEX") {
+			if (target_bytecode->empty()) {
+				throw std::runtime_error("Lvalue required as left operand of assignment!");
+			}
+
+			const char* op_str;
+			if (target_bytecode->back() == "GET_INDEX") {
+				op_str = "SET_INDEX";
+			}
+			else if (target_bytecode->back() == "GET_FIELD") {
+				op_str = "SET_FIELD";
+			}
+			else {
 				throw std::runtime_error("Lvalue required as left operand of assignment!");
 			}
 
@@ -575,7 +658,7 @@ void Parser::parseAssign() {
 			target_bytecode->insert(target_bytecode->end() - 1, "DUP2");
 			parseAssign();
 			target_bytecode->push_back(assignType(cur));
-			target_bytecode->emplace_back("SET_INDEX");
+			target_bytecode->emplace_back(op_str);
 		}
 	}
 	else {
@@ -775,42 +858,139 @@ void Parser::parseBlock() {
 }
 
 void Parser::collectFunctions() {
+	size_t depth = 0;
 	std::unordered_set<std::string> param_names;
 	while (current().type != TokenType::End) {
-
-		if (current().type == TokenType::Func) {
+		TokenType cur = current().type;
+		if (cur == TokenType::LBrace) {
+			depth++;
 			advance();
-			const std::string& func_name = current().text;
-			expect(TokenType::Identifier, "Expected function name!");
-
-			if (func_table.count(func_name)) throw std::runtime_error("Redefine function!");
-			expect(TokenType::LParen, "Expected (!");
-
-			size_t params_counter = 0;
-			TokenType cur = current().type;
-			while (cur == TokenType::Identifier) {
-				if (param_names.count(current().text)) throw std::runtime_error("Redefine function parameter!");
-				param_names.insert(current().text);
-
-				advance();
-				params_counter++;
-
-				if (current().type == TokenType::RParen) break;
-				expect(TokenType::Comma, "Expected comma!");
-				if (current().type != TokenType::Identifier) {
-					throw std::runtime_error("Expected parameter name!");
-				}
-				cur = current().type;
-			}
-			expect(TokenType::RParen, "Expected )!");
-
-			func_table.emplace(func_name, FuncInfo{ params_counter });
-			param_names.clear();
 			continue;
 		}
+		if (cur == TokenType::RBrace) {
+			if (depth == 0) {
+				throw std::runtime_error("Unexpected '}'!");
+			}
+			depth--;
+			advance();
+			continue;
+		}
+		if (cur != TokenType::Func) {
+			advance();
+			continue;
+		}
+
+		if (depth != 0) {
+			throw std::runtime_error("Function declaration must be at top level!");
+		}
 		advance();
+		const std::string& func_name = current().text;
+		expect(TokenType::Identifier, "Expected function name!");
+
+		if (func_table.count(func_name)) throw std::runtime_error("Function " + func_name + " already exists!");
+		if (type_table.count(func_name)) throw std::runtime_error("Name '" + func_name + "' is already used by a type!");
+		expect(TokenType::LParen, "Expected (!");
+
+		size_t params_counter = 0;
+		TokenType cur_in_func = current().type;
+		while (cur_in_func == TokenType::Identifier) {
+			if (param_names.count(current().text)) throw std::runtime_error("Redefine function parameter!");
+			param_names.insert(current().text);
+
+			advance();
+			params_counter++;
+
+			if (current().type == TokenType::RParen) break;
+			expect(TokenType::Comma, "Expected comma!");
+			if (current().type != TokenType::Identifier) {
+				throw std::runtime_error("Expected parameter name!");
+			}
+			cur_in_func = current().type;
+		}
+		expect(TokenType::RParen, "Expected )!");
+
+		func_table.emplace(func_name, FuncInfo{ params_counter });
+		param_names.clear();
 	}
 	pos = 0;
+}
+
+void Parser::collectTypes() {
+	size_t depth = 0;
+	while (current().type != TokenType::End) {
+		TokenType cur = current().type;
+		if (cur == TokenType::LBrace) {
+			depth++;
+			advance();
+			continue;
+		}
+		if (cur == TokenType::RBrace) {
+			if (depth == 0) {
+				throw std::runtime_error("Unexpected '}'!");
+			}
+			depth--;
+			advance();
+			continue;
+		}
+		if (cur != TokenType::Struct) {
+			advance();
+			continue;
+		}
+
+		if (depth != 0) {
+			throw std::runtime_error("Struct declaration must be at top level!");
+		}
+		advance();
+		const std::string& type_name = current().text;
+		expect(TokenType::Identifier, "Expected type name!");
+
+		if (type_table.count(type_name)) {
+			throw std::runtime_error("Redefine type: " + type_name);
+		}
+		if (type_infos.size() >= static_cast<size_t>(UINT16_MAX)) {
+			throw std::runtime_error("Types limit exceeded!");
+		}
+
+		expect(TokenType::LBrace, "Expected {!");
+
+		TypeInfo info;
+		info.name = type_name;
+		info.kind = TypeKind::Struct;
+
+		TokenType cur_in_type_decl = current().type;
+		while (cur_in_type_decl != TokenType::RBrace && cur_in_type_decl != TokenType::End) {
+			if (cur_in_type_decl == TokenType::Func) {
+				throw std::runtime_error("Struct cannot have methods!");
+			}
+
+			const std::string& field_name = current().text;
+			expect(TokenType::Identifier, "Expected field name!");
+			expect(TokenType::Semicolon, "Expected semicolon after field name!");
+
+			uint16_t index = internField(field_name);
+			if (auto it = info.name_to_slots.find(index); it != info.name_to_slots.end()) {
+				throw std::runtime_error("Duplicate field '" + field_name + "' in struct '" + type_name + "'!");
+			}
+			info.name_to_slots.emplace(index, static_cast<uint16_t>(info.names.size()));
+			info.names.push_back(field_name);
+			cur_in_type_decl = current().type;
+		}
+		expect(TokenType::RBrace, "Expected }!");
+
+		type_table.emplace(type_name, static_cast<uint16_t>(type_infos.size()));
+		type_infos.push_back(std::move(info));
+	}
+	pos = 0;
+}
+
+void Parser::skipTypeDecl() {
+	advance();
+	expect(TokenType::Identifier, "Expected type name!");
+	expect(TokenType::LBrace, "Expected {!");
+	while (current().type != TokenType::RBrace && current().type != TokenType::End) {
+		advance();
+	}
+	expect(TokenType::RBrace, "Expected }!");
 }
 
 void Parser::parseFunctionDecl() {
@@ -827,9 +1007,16 @@ void Parser::parseFunctionDecl() {
 	expect(TokenType::LParen, "Expected (!");
 	size_t params_size = func_table.at(func_name).params_counter;
 	for (size_t i = 0; i < params_size; i++) {
-		local_symbol_table.emplace(current().text, next_free_local_address++);
+		const std::string& param_name = current().text;
+		if (func_table.count(param_name)) {
+			throw std::runtime_error("Name '" + param_name + "' is already used by a function!");
+		}
+		if (type_table.count(param_name)) {
+			throw std::runtime_error("Name '" + param_name + "' is already used by a type!");
+		}
+		local_symbol_table.emplace(param_name, next_free_local_address++);
 		advance();
-		if (i + 1 < params_size) advance();
+		if (i + 1 < params_size) expect(TokenType::Comma, "Expected comma!");
 	}
 	expect(TokenType::RParen, "Expected )!");
 
@@ -859,16 +1046,26 @@ void Parser::parseFunctionDecl() {
 }
 
 void Parser::parse() {
+	collectTypes();
 	collectFunctions();
 
 	while (current().type != TokenType::End) {
 		if (current().type == TokenType::Func) parseFunctionDecl();
+		else if (current().type == TokenType::Struct) skipTypeDecl();
 		else parseStatement();
 	}
 
 	main_bytecode.emplace_back("HALT");
 	final_bytecode = std::move(main_bytecode);
 	final_bytecode.insert(final_bytecode.end(), func_bytecode.begin(), func_bytecode.end());
+}
+
+const std::vector<TypeInfo>& Parser::getTypes() const {
+	return type_infos;
+}
+
+const std::vector<std::string>& Parser::getFieldNames() const {
+	return field_names;
 }
 
 const std::vector<std::string>& Parser::getBytecode() const {

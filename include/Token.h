@@ -38,6 +38,7 @@ enum class TokenType {
 	For,
 	Break,Continue,
 	Identifier,
+	Struct,	
 	End
 };
 
