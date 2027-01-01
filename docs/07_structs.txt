@@ -11,6 +11,10 @@ func move_point(pt, dx, dy) {
 	pt.y += dy;
 }
 
+func identity(pt) {
+	return pt;
+}
+
 // Top-level struct declarations (no types, no methods, no duplicate fields, no ';' after '}')
 // Type names cannot collide with variables, functions, or parameters
 struct Point {
@@ -40,12 +44,13 @@ p3 = Point { x = 7; };              // Point{x: 7; y: 0}
 p4 = Point{};                       // Point{x: 0; y: 0}
 e = Empty{};                        // Empty{}
 p5 = make_point(3, 4);              // Point{x: 3; y: 4}
-tmp_x = Point { x = 99; }.x;        // 99 (read-only access on a temporary literal)
+tmp_x = Point { x = 99; }.x;        // 99
 
 // Field access, assignment, compound ops, and increment / decrement
-// Assignment target must start with a variable name (not Point{}.x = 2; or make_point(1, 2).x = 2;)
+// Works on variables, array elements, parenthesized lvalues, and calls/literals
 p1.x = 15;                          // 15
 p1.y += 5;                          // 25
+identity(p1).x = 20;                // 20 (mutates p1 through returned reference)
 p1.x = p3.x = 100;                  // p1.x = 100, p3.x = 100
 inc_pre = ++p1.x;                   // 101 (returns the new value)
 inc_post = p1.x++;                  // 101 (p1.x becomes 102)
@@ -94,4 +99,5 @@ print n1;                           // Node{val: 1; next: Node{val: 2; next: {..
 print "\n";
 
 // Unsupported: <, <=, >, >=, arithmetic, bitwise ops, unary '-', '++'/'--' on object,
+// prefix '++'/'--' on calls/literals (e.g. ++make_point(1, 2).x),
 // indexing (s[0]), methods (s.size()), casts except bool(s), field reinit, unknown fields

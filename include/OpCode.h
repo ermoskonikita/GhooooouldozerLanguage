@@ -77,21 +77,22 @@ enum class OpCode : uint8_t {
 	// Built-in operations
 	LEN = 0x32,
 	COPY = 0x33,
+	DEEP_COPY = 0x34,
 
 	// Type conversions
-	TO_INT = 0x34,
-	TO_DOUBLE = 0x35,
-	TO_CHAR = 0x36,
-	TO_STR = 0x37,
-	TO_BOOL = 0x38,
+	TO_INT = 0x35,
+	TO_DOUBLE = 0x36,
+	TO_CHAR = 0x37,
+	TO_STR = 0x38,
+	TO_BOOL = 0x39,
 
 	// Methods
-	CALL_METHOD = 0x39,
+	CALL_METHOD = 0x3A,
 
-	//Objects
-	NEW_OBJ = 0x3A,
-	GET_FIELD = 0x3B,
-	SET_FIELD = 0x3C,
+	// Objects
+	NEW_OBJ = 0x3B,
+	GET_FIELD = 0x3C,
+	SET_FIELD = 0x3D,
 
 	// System
 	HALT = 0xFF

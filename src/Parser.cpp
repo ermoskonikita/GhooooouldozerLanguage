@@ -237,6 +237,13 @@ void Parser::parseFactor() {
 		expect(TokenType::RParen, "Expected )!");
 		target_bytecode->emplace_back("COPY");
 	}
+	else if (cur == TokenType::DeepCopy) {
+		advance();
+		expect(TokenType::LParen, "Expected (!");
+		parseAssign();
+		expect(TokenType::RParen, "Expected )!");
+		target_bytecode->emplace_back("DEEP_COPY");
+	}
 	else if (cur == TokenType::PlusPlus || cur == TokenType::MinusMinus) {
 
 		if (pos + 2 < token_vec.size() && token_vec[pos + 1].type == TokenType::Identifier
@@ -602,8 +609,7 @@ void Parser::parseAssign() {
 			emitStore(var);
 		}
 	}
-	else if (current().type == TokenType::Identifier && pos + 1 < token_vec.size() &&
-		(token_vec[pos + 1].type == TokenType::LBracket || token_vec[pos + 1].type == TokenType::Dot)) {
+	else {
 		parseOr();
 
 		TokenType cur = current().type;
@@ -660,9 +666,6 @@ void Parser::parseAssign() {
 			target_bytecode->push_back(assignType(cur));
 			target_bytecode->emplace_back(op_str);
 		}
-	}
-	else {
-		parseOr();
 	}
 }
 

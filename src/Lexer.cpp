@@ -15,6 +15,7 @@ static const std::unordered_map<std::string_view, TokenType> keywords = {
 	{ "struct", TokenType::Struct },
 	{ "length", TokenType::Length },
 	{ "copy", TokenType::Copy },
+	{ "deep_copy", TokenType::DeepCopy },
 	{ "func", TokenType::Func },
 	{ "return", TokenType::Return },
 	{ "if", TokenType::If },

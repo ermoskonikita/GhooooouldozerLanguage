@@ -68,6 +68,7 @@ private:
 	ObjectRef alloc_string(std::string str);
 	ObjectRef alloc_array(std::deque<Value> arr);
 	ObjectRef alloc_instance(uint16_t type_id);
+	ObjectRef deep_copy_object(ObjectRef root);
 	size_t resolve_field_slot(const Instance& ins, int32_t field_id) const;
 	HeapObject& get_heap_obj(ObjectRef ref);
 	const HeapObject& get_heap_obj(ObjectRef ref) const;

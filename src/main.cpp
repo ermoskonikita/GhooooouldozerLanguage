@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
 		std::ifstream file(script_path);
 		try {
 			if (!file.is_open()) throw std::runtime_error("Failed to open file!");
-			std::stringstream buf;
+			std::ostringstream buf;
 			buf << file.rdbuf();
 			file.close();
 

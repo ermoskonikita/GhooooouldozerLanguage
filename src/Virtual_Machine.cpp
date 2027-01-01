@@ -9,6 +9,8 @@
 #include <cctype>
 #include <sstream>
 #include <algorithm>
+#include <unordered_map>
+#include <set>
 
 namespace {
 	template <typename T>
@@ -312,29 +314,108 @@ void Virtual_Machine::print_value_impl(const Value& val, std::vector<size_t>& ac
 }
 
 bool Virtual_Machine::values_equal(const Value& left, const Value& right) const {
-	return std::visit([&](auto&& l, auto&& r) -> bool {
-		using L = std::decay_t<decltype(l)>;
-		using R = std::decay_t<decltype(r)>;
+	struct EqualTask {
+		size_t left_id;
+		size_t right_id;
+		size_t count;
+		bool is_struct;
+	};
 
-		if constexpr (std::is_same_v<L, R>) {
-			if constexpr (std::is_same_v<L, ObjectRef>) {
-				const std::string* left_str_p = std::get_if<std::string>(&get_heap_obj(l));
-				const std::string* right_str_p = std::get_if<std::string>(&get_heap_obj(r));
-				if (left_str_p && right_str_p) {
-					return *left_str_p == *right_str_p;
+	std::set<std::pair<size_t, size_t>> memo;
+	std::vector<EqualTask> worklist;
+
+	auto comp_or_enqueue = [&](const Value& left_val, const Value& right_val) -> bool {
+		return std::visit([&](auto&& l, auto&& r) -> bool {
+			using L = std::decay_t<decltype(l)>;
+			using R = std::decay_t<decltype(r)>;
+
+			if constexpr (std::is_same_v<L, R>) {
+				if constexpr (std::is_same_v<L, ObjectRef>) {
+					if (l.id == r.id) return true;
+					std::pair<size_t, size_t> key = std::minmax(l.id, r.id);
+					if (auto it = memo.find(key); it != memo.end()) {
+						return true;
+					}
+					return std::visit([&](auto&& l_obj, auto&& r_obj) -> bool {
+						using L_Obj = std::decay_t<decltype(l_obj)>;
+						using R_Obj = std::decay_t<decltype(r_obj)>;
+						if constexpr (std::is_same_v<std::string, L_Obj> &&
+							std::is_same_v<std::string, R_Obj>) {
+							return l_obj == r_obj;
+						}
+						else if constexpr (std::is_same_v<std::deque<Value>, L_Obj> &&
+							std::is_same_v<std::deque<Value>, R_Obj>) {
+							if (l_obj.size() != r_obj.size()) {
+								return false;
+							}
+							if (l_obj.empty()) {
+								return true;
+							}
+							memo.insert(key);
+							worklist.emplace_back(l.id, r.id,l_obj.size(),false);
+							return true;
+						}
+						else if constexpr (std::is_same_v<Instance, L_Obj> &&
+							std::is_same_v<Instance, R_Obj>) {
+							if (l_obj.type_id != r_obj.type_id) {
+								return false;
+							}
+							if (static_cast<size_t>(l_obj.type_id) >= typeInfos.size()) {
+								throw std::runtime_error("Internal error: invalid struct type ID while comparing.");
+							}
+							if (l_obj.fields.size() != r_obj.fields.size()) {
+								throw std::runtime_error("Internal error: struct field count mismatch while comparing.");
+							}
+							if (l_obj.fields.empty()) {
+								return true;
+							}
+							memo.insert(key);
+							worklist.emplace_back(l.id, r.id,l_obj.fields.size(),true);
+							return true;
+						}
+						else {
+							if constexpr (std::is_same_v<L_Obj, R_Obj>) {
+								static_assert(sizeof(L_Obj) == 0, "Unhandled HeapObject type in values_equal!");
+							}
+							return false;
+						}
+						},
+						get_heap_obj(l), get_heap_obj(r)
+					);
 				}
-				else if (!left_str_p && !right_str_p) return l == r;
-				else return false;
+				else return l == r;
 			}
-			else return l == r;
+			else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
+				return static_cast<double>(to_arith(l)) == to_arith(r);
+			}
+			else {
+				return false;
+			}
+			}, left_val, right_val);
+		};
+
+	if(!comp_or_enqueue(left,right)) return false;
+
+	while (!worklist.empty()) {
+		EqualTask task = worklist.back();
+		worklist.pop_back();
+
+		for (size_t i = 0; i < task.count; i++) {
+			Value left_elem{0}, right_elem{0};
+			if (task.is_struct) {
+				left_elem = std::get<Instance>(get_heap_obj(ObjectRef{ task.left_id })).fields[i];
+				right_elem = std::get<Instance>(get_heap_obj(ObjectRef{ task.right_id })).fields[i];
+			}
+			else {
+				left_elem = std::get<std::deque<Value>>(get_heap_obj(ObjectRef{ task.left_id }))[i];
+				right_elem = std::get<std::deque<Value>>(get_heap_obj(ObjectRef{ task.right_id }))[i];
+			}
+
+			if (!comp_or_enqueue(left_elem, right_elem)) return false;
 		}
-		else if constexpr (std::is_arithmetic_v<L> && std::is_arithmetic_v<R>) {
-			return static_cast<double>(to_arith(l)) == to_arith(r);
-		}
-		else {
-			return false;
-		}
-		}, left, right);
+	}
+
+	return true;
 }
 
 template<typename Container>
@@ -613,6 +694,110 @@ ObjectRef Virtual_Machine::alloc_instance(uint16_t type_id) {
 
 	heap.emplace_back(Instance{ type_id,std::vector<Value>(typeInfos[type_id].names.size(),Value{ 0 }) });
 	return ObjectRef{ id };
+}
+
+ObjectRef Virtual_Machine::deep_copy_object(ObjectRef root) {
+	struct CopyTask {
+		size_t old_id;
+		size_t new_id;
+		size_t count;
+		bool is_struct;
+	};
+
+	std::unordered_map<size_t, ObjectRef> memo;
+	std::vector<CopyTask> worklist;
+	const size_t saved_heap_size = heap.size();
+
+	auto get_or_enqueue = [&](size_t old_id) -> ObjectRef {
+		if (auto it = memo.find(old_id); it != memo.end()) {
+			return it->second;
+		}
+
+		enum class Kind { Array, String, Instance } kind{};
+		std::string str_copy;
+		size_t elem_count = 0;
+		uint16_t type_id = 0;
+
+		std::visit([&](auto&& obj) {
+			using Obj = std::decay_t<decltype(obj)>;
+			if constexpr (std::is_same_v<Obj, std::string>) {
+				kind = Kind::String;
+				str_copy = obj;
+			}
+			else if constexpr (std::is_same_v<Obj, std::deque<Value>>) {
+				kind = Kind::Array;
+				elem_count = obj.size();
+			}
+			else if constexpr (std::is_same_v<Obj, Instance>) {
+				kind = Kind::Instance;
+				type_id = obj.type_id;
+				elem_count = obj.fields.size();
+			}
+			else {
+				static_assert(sizeof(Obj) == 0, "Unhandled HeapObject type in deep_copy!");
+			}
+			}, get_heap_obj(ObjectRef{ old_id }));
+
+		ObjectRef new_ref{};
+		if (kind == Kind::String) {
+			new_ref = alloc_string(std::move(str_copy));
+			memo.emplace(old_id, new_ref);
+			return new_ref;
+		}
+
+		if (kind == Kind::Array) {
+			new_ref = alloc_array(std::deque<Value>(elem_count, Value{ 0 }));
+			memo.emplace(old_id, new_ref);
+			worklist.emplace_back(old_id, new_ref.id, elem_count, false);
+		}
+		else {
+			if (static_cast<size_t>(type_id) >= typeInfos.size()) {
+				throw std::runtime_error("Internal error: invalid struct type ID during deep_copy.");
+			}
+			if (elem_count != typeInfos[type_id].names.size()) {
+				throw std::runtime_error("Internal error: struct field count mismatch during deep_copy.");
+			}
+			new_ref = alloc_instance(type_id);
+			memo.emplace(old_id, new_ref);
+			worklist.emplace_back(old_id, new_ref.id, elem_count, true);
+		}
+
+		return new_ref;
+	};
+
+	try {
+		ObjectRef root_copy = get_or_enqueue(root.id);
+
+		while (!worklist.empty()) {
+			CopyTask task = worklist.back();
+			worklist.pop_back();
+
+			for (size_t i = 0; i < task.count; i++) {
+				Value elem = task.is_struct ? std::get<Instance>(get_heap_obj(ObjectRef{ task.old_id })).fields[i]
+					: std::get<std::deque<Value>>(get_heap_obj(ObjectRef{ task.old_id }))[i];
+
+
+				if (const ObjectRef* child_ref = std::get_if<ObjectRef>(&elem)) {
+					elem = get_or_enqueue(child_ref->id);
+				}
+
+				if (task.is_struct) {
+					std::get<Instance>(get_heap_obj(ObjectRef{ task.new_id })).fields[i] = elem;
+				}
+				else {
+					std::get<std::deque<Value>>(get_heap_obj(ObjectRef{ task.new_id }))[i] = elem;
+				}
+			}
+		}
+
+		return root_copy;
+	}
+	catch (...) {
+		while (heap.size() > saved_heap_size) {
+			heap.pop_back();
+		}
+		throw;
+	}
 }
 
 size_t Virtual_Machine::resolve_field_slot(const Instance& ins, int32_t field_id) const {
@@ -1608,6 +1793,16 @@ void Virtual_Machine::run() {
 						static_assert(sizeof(Obj) == 0, "Unhandled HeapObject type in copy!");
 					}
 					}, get_heap_obj(*obj));
+			}
+			break;
+		}
+		case OpCode::DEEP_COPY:
+		{
+			if (stack.empty()) {
+				throw std::runtime_error("Internal error: stack underflow during deep_copy operation.");
+			}
+			if (const ObjectRef* obj = std::get_if<ObjectRef>(&stack.back())) {
+				stack.back() = deep_copy_object(*obj);
 			}
 			break;
 		}
